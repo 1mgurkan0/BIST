@@ -2,39 +2,90 @@
 {% block title %}Blog - BAM Terminal{% endblock %}
 {% block meta_description %}Borsa, teknik analiz, yapay zeka ve algoritmik yatırımlar üzerine güncel makaleler.{% endblock %}
 {% block robots %}index, follow{% endblock %}
+
+{% block stylesheets %}
+{{ parent() }}
+<style>
+    .blog-card {
+        background-color: #1f2937;
+        border: 1px solid #374151;
+        border-radius: 1rem;
+        transition: all 0.25s ease;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+    .blog-card:hover {
+        transform: translateY(-5px);
+        border-color: #f59e0b;
+        box-shadow: 0 12px 30px -10px rgba(245, 158, 11, 0.2);
+    }
+    .blog-card-img-wrapper {
+        aspect-ratio: 16/9;
+        overflow: hidden;
+        background-color: #111827;
+        position: relative;
+    }
+    .blog-card-img-wrapper img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform 0.4s ease;
+    }
+    .blog-card:hover .blog-card-img-wrapper img {
+        transform: scale(1.05);
+    }
+    .blog-card-badge {
+        position: absolute;
+        top: 14px;
+        left: 14px;
+        z-index: 2;
+    }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="container py-5 mt-4">
     <div class="text-center mb-5">
-        <h1 class="text-light fw-bold">BAM Blog</h1>
-        <p class="lead text-secondary">Borsa, teknik analiz ve yapay zeka üzerine güncel yazılar.</p>
+        <span class="badge bg-warning text-dark px-3 py-2 fw-bold text-uppercase mb-2">BAM Kütüphane</span>
+        <h1 class="text-light fw-bolder display-5">BAM Blog</h1>
+        <p class="lead text-secondary mx-auto" style="max-width: 600px;">Borsa İstanbul, yapay zeka destekli analizler, teknik göstergeler ve algoritmik yatırım stratejileri.</p>
     </div>
 
     {% if posts is empty %}
         <div class="text-center text-secondary py-5">
-            <i class="bi bi-journal-x fs-1 d-block mb-3"></i>
-            Henüz yayınlanmış yazı yok.
+            <i class="bi bi-journal-x fs-1 d-block mb-3 text-warning"></i>
+            <h5 class="text-light">Henüz yayınlanmış yazı bulunmuyor</h5>
+            <p class="text-secondary small">Çok yakında piyasa analizleri ve eğitim makaleleri burada yer alacak.</p>
         </div>
     {% else %}
         <div class="row g-4">
             {% for post in posts %}
+                {% set words = post.content|striptags|split(' ')|length %}
+                {% set readTime = max(1, (words / 200)|round) %}
                 <div class="col-md-6 col-lg-4">
                     <a href="{{ path('app_blog_show', {slug: post.slug}) }}" class="text-decoration-none">
-                        <div class="card-custom h-100 overflow-hidden">
-                            {% if post.ogImage %}
-                                <img src="{{ asset(post.ogImage.path) }}" alt="{{ post.ogImage.altText ?: post.title }}" class="w-100" style="aspect-ratio: 16/9; object-fit: cover;">
-                            {% else %}
-                                <div class="w-100 d-flex align-items-center justify-content-center text-secondary" style="aspect-ratio: 16/9; background-color: #111827;">
-                                    <i class="bi bi-image fs-1"></i>
-                                </div>
-                            {% endif %}
-                            <div class="p-4">
+                        <div class="blog-card h-100">
+                            <div class="blog-card-img-wrapper">
                                 {% if post.category %}
-                                    <span class="badge bg-warning text-dark mb-2">{{ post.category.name }}</span>
+                                    <span class="badge bg-warning text-dark fw-bold shadow-sm blog-card-badge">{{ post.category.name }}</span>
                                 {% endif %}
-                                <h5 class="text-light fw-bold">{{ post.title }}</h5>
-                                <p class="text-secondary small mb-2">{{ post.excerpt|default(post.content|striptags|slice(0, 120) ~ '...') }}</p>
-                                <div class="text-secondary" style="font-size: 0.8rem;">
-                                    <i class="bi bi-calendar3"></i> {{ post.publishedAt|date('d.m.Y') }}
+                                {% if post.ogImage %}
+                                    <img src="{{ asset(post.ogImage.path) }}" alt="{{ post.ogImage.altText ?: post.title }}" loading="lazy">
+                                {% else %}
+                                    <div class="w-100 h-100 d-flex align-items-center justify-content-center text-secondary">
+                                        <i class="bi bi-image fs-1"></i>
+                                    </div>
+                                {% endif %}
+                            </div>
+
+                            <div class="p-4 d-flex flex-column flex-grow-1">
+                                <h5 class="text-light fw-bold mb-2 line-clamp-2" style="line-height: 1.4;">{{ post.title }}</h5>
+                                <p class="text-secondary small mb-4 flex-grow-1" style="line-height: 1.6;">{{ post.excerpt|default(post.content|striptags|slice(0, 115) ~ '...') }}</p>
+                                
+                                <div class="d-flex align-items-center justify-content-between text-secondary pt-3 border-top border-secondary border-opacity-25" style="font-size: 0.82rem;">
+                                    <span><i class="bi bi-calendar3 me-1"></i> {{ post.publishedAt ? post.publishedAt|date('d.m.Y') : (post.createdAt ? post.createdAt|date('d.m.Y') : '') }}</span>
+                                    <span><i class="bi bi-clock me-1"></i> {{ readTime }} dk okuma</span>
                                 </div>
                             </div>
                         </div>

@@ -23,6 +23,23 @@ class MediaController extends AbstractController
         ]);
     }
 
+    #[Route('/api/liste', name: 'api_list', methods: ['GET'])]
+    public function apiList(MediaRepository $repository): Response
+    {
+        $items = $repository->findBy([], ['createdAt' => 'DESC'], 120);
+
+        return $this->json(array_map(fn($m) => [
+            'id' => $m->getId(),
+            'path' => $m->getPath(),
+            'url' => '/' . ltrim($m->getPath(), '/'),
+            'name' => $m->getOriginalName(),
+            'altText' => $m->getAltText(),
+            'width' => $m->getWidth(),
+            'height' => $m->getHeight(),
+            'size' => $m->getSize(),
+        ], $items));
+    }
+
     #[Route('/yukle', name: 'upload', methods: ['POST'])]
     public function upload(Request $request, MediaUploader $uploader, EntityManagerInterface $em): Response
     {
@@ -34,6 +51,7 @@ class MediaController extends AbstractController
 
         $uploaded = 0;
         $errors = [];
+        $savedMedia = [];
 
         foreach ($files as $file) {
             if (!$file) {
@@ -47,6 +65,7 @@ class MediaController extends AbstractController
                     $media->setAltText($altText);
                 }
                 $em->persist($media);
+                $savedMedia[] = $media;
                 $uploaded++;
             } catch (\Throwable $e) {
                 $errors[] = $e->getMessage();
@@ -60,6 +79,23 @@ class MediaController extends AbstractController
 
         foreach ($errors as $error) {
             $this->addFlash('danger', $error);
+        }
+
+        if ($request->isXmlHttpRequest() || str_contains($request->headers->get('Accept', ''), 'application/json')) {
+            if ($uploaded === 0 && !empty($errors)) {
+                return $this->json(['success' => false, 'error' => implode(', ', $errors)], Response::HTTP_BAD_REQUEST);
+            }
+
+            return $this->json([
+                'success' => true,
+                'uploaded' => $uploaded,
+                'items' => array_map(fn($m) => [
+                    'id' => $m->getId(),
+                    'path' => $m->getPath(),
+                    'url' => '/' . ltrim($m->getPath(), '/'),
+                    'name' => $m->getOriginalName(),
+                ], $savedMedia)
+            ]);
         }
 
         return $this->redirectToRoute('admin_media_index');

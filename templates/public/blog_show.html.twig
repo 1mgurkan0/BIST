@@ -1,40 +1,211 @@
 {% extends "base.html.twig" %}
+
 {% block title %}{{ post.metaTitle ?: post.title }} - BAM Terminal{% endblock %}
 {% block meta_description %}{{ post.metaDescription ?: post.excerpt ?: '' }}{% endblock %}
 {% block robots %}index, follow{% endblock %}
 {% block og_title %}{{ post.metaTitle ?: post.title }}{% endblock %}
+{% block og_image %}{{ post.ogImage ? app.request.getSchemeAndHttpHost() ~ asset(post.ogImage.path) : parent() }}{% endblock %}
+
+{% block stylesheets %}
+{{ parent() }}
+<style>
+    .blog-article-container {
+        max-width: 840px;
+        margin: 0 auto;
+    }
+    .blog-content-body {
+        font-size: 1.125rem;
+        line-height: 1.85;
+        color: #cbd5e1;
+    }
+    .blog-content-body p {
+        margin-bottom: 1.5rem;
+    }
+    .blog-content-body h2 {
+        color: #f8fafc;
+        font-weight: 700;
+        font-size: 1.65rem;
+        margin-top: 2.5rem;
+        margin-bottom: 1rem;
+        border-left: 4px solid #f59e0b;
+        padding-left: 0.85rem;
+    }
+    .blog-content-body h3 {
+        color: #f1f5f9;
+        font-weight: 600;
+        font-size: 1.35rem;
+        margin-top: 2rem;
+        margin-bottom: 0.85rem;
+    }
+    .blog-content-body img {
+        max-width: 100%;
+        height: auto;
+        border-radius: 0.75rem;
+        margin: 2rem auto;
+        display: block;
+        box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.5);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .blog-content-body blockquote {
+        border-left: 4px solid #f59e0b;
+        background-color: rgba(245, 158, 11, 0.06);
+        padding: 1.25rem 1.5rem;
+        border-radius: 0 0.5rem 0.5rem 0;
+        font-style: italic;
+        color: #f3f4f6;
+        margin: 1.75rem 0;
+    }
+    .blog-content-body pre, 
+    .blog-content-body code {
+        background-color: #0b0f19;
+        color: #f59e0b;
+        border-radius: 6px;
+        padding: 0.2rem 0.4rem;
+        font-size: 0.95em;
+    }
+    .blog-content-body pre code {
+        display: block;
+        padding: 1rem 1.25rem;
+        overflow-x: auto;
+        color: #e2e8f0;
+    }
+    .blog-content-body ul, .blog-content-body ol {
+        margin-bottom: 1.5rem;
+        padding-left: 1.5rem;
+    }
+    .blog-content-body li {
+        margin-bottom: 0.5rem;
+    }
+
+    /* Quill Hizalama Sınıfları */
+    .blog-content-body .ql-align-center { text-align: center; }
+    .blog-content-body .ql-align-right { text-align: right; }
+    .blog-content-body .ql-align-justify { text-align: justify; }
+    .blog-content-body .ql-align-left { text-align: left; }
+
+    .share-btn {
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: #cbd5e1;
+        background-color: #1f2937;
+        border: 1px solid #374151;
+        text-decoration: none;
+        transition: all 0.2s ease;
+    }
+    .share-btn:hover {
+        background-color: #f59e0b;
+        color: #111827;
+        transform: translateY(-2px);
+    }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="container py-5 mt-4" style="max-width: 800px;">
+{% set words = post.content|striptags|split(' ')|length %}
+{% set readTime = max(1, (words / 200)|round) %}
+
+<div class="container py-5 mt-4 blog-article-container">
+    {# Breadcrumb #}
+    <nav class="mb-4" aria-label="breadcrumb">
+        <ol class="breadcrumb small">
+            <li class="breadcrumb-item"><a href="{{ path('app-home') }}" class="text-secondary text-decoration-none">Ana Sayfa</a></li>
+            <li class="breadcrumb-item"><a href="{{ path('app_blog') }}" class="text-secondary text-decoration-none">Blog</a></li>
+            {% if post.category %}
+                <li class="breadcrumb-item text-secondary">{{ post.category.name }}</li>
+            {% endif %}
+            <li class="breadcrumb-item active text-warning text-truncate" style="max-width: 250px;" aria-current="page">{{ post.title }}</li>
+        </ol>
+    </nav>
+
+    {# Kategori Rozeti #}
     {% if post.category %}
-        <span class="badge bg-warning text-dark mb-3">{{ post.category.name }}</span>
+        <span class="badge bg-warning text-dark fw-bold px-3 py-2 mb-3">{{ post.category.name }}</span>
     {% endif %}
 
-    <h1 class="text-light fw-bold mb-3">{{ post.title }}</h1>
+    {# Yazı Başlığı #}
+    <h1 class="text-light fw-bolder mb-3 display-5" style="line-height: 1.25;">{{ post.title }}</h1>
 
-    <div class="text-secondary mb-4 d-flex align-items-center gap-3 flex-wrap">
-        <span><i class="bi bi-calendar3"></i> {{ post.publishedAt|date('d.m.Y') }}</span>
-        {% if post.tags is not empty %}
-            <span>
-                {% for tag in post.tags %}
-                    <span class="badge bg-secondary bg-opacity-25 text-secondary">#{{ tag.name }}</span>
-                {% endfor %}
-            </span>
-        {% endif %}
+    {# Meta Bilgileri ve Okuma Süresi #}
+    <div class="text-secondary mb-4 pb-3 border-bottom border-secondary border-opacity-25 d-flex align-items-center justify-content-between flex-wrap gap-3">
+        <div class="d-flex align-items-center gap-3 flex-wrap">
+            <span><i class="bi bi-calendar3 me-1"></i> {{ post.publishedAt ? post.publishedAt|date('d.m.Y') : (post.createdAt ? post.createdAt|date('d.m.Y') : '') }}</span>
+            <span>&bull;</span>
+            <span><i class="bi bi-clock me-1"></i> {{ readTime }} dk okuma süresi</span>
+        </div>
+
+        {# Sosyal Paylaşım Butonları #}
+        <div class="d-flex align-items-center gap-2">
+            <span class="small me-1 text-secondary">Paylaş:</span>
+            <a href="https://twitter.com/intent/tweet?url={{ app.request.uri|url_encode }}&text={{ post.title|url_encode }}" target="_blank" class="share-btn" title="X (Twitter)">
+                <i class="bi bi-twitter-x"></i>
+            </a>
+            <a href="https://api.whatsapp.com/send?text={{ post.title|url_encode }}%20{{ app.request.uri|url_encode }}" target="_blank" class="share-btn" title="WhatsApp">
+                <i class="bi bi-whatsapp"></i>
+            </a>
+            <a href="https://t.me/share/url?url={{ app.request.uri|url_encode }}&text={{ post.title|url_encode }}" target="_blank" class="share-btn" title="Telegram">
+                <i class="bi bi-telegram"></i>
+            </a>
+            <a href="https://www.linkedin.com/sharing/share-offsite/?url={{ app.request.uri|url_encode }}" target="_blank" class="share-btn" title="LinkedIn">
+                <i class="bi bi-linkedin"></i>
+            </a>
+            <button type="button" class="share-btn" onclick="copyArticleUrl()" title="Bağlantıyı Kopyala">
+                <i class="bi bi-link-45deg fs-5"></i>
+            </button>
+        </div>
     </div>
 
-    {% if post.ogImage %}
-        <img src="{{ asset(post.ogImage.path) }}" alt="{{ post.ogImage.altText ?: post.title }}" class="w-100 rounded mb-4" style="max-height: 420px; object-fit: cover;">
+    {# Özet (Excerpt) Varsa Vurgulu Göster #}
+    {% if post.excerpt %}
+        <p class="lead text-light fst-italic mb-4 p-3 rounded" style="background-color: rgba(255,255,255,0.03); border-left: 3px solid #f59e0b;">
+            {{ post.excerpt }}
+        </p>
     {% endif %}
 
-    <div class="ai-summary-box lh-lg" style="font-size: 1.05rem;">
+    {# Öne Çıkan Görsel #}
+    {% if post.ogImage %}
+        <div class="mb-5">
+            <img src="{{ asset(post.ogImage.path) }}" alt="{{ post.ogImage.altText ?: post.title }}" class="w-100 rounded-3 shadow" style="max-height: 480px; object-fit: cover;">
+            {% if post.ogImage.altText %}
+                <small class="text-secondary text-center d-block mt-2">{{ post.ogImage.altText }}</small>
+            {% endif %}
+        </div>
+    {% endif %}
+
+    {# Yazı İçeriği (Typography Stiliyle) #}
+    <div class="blog-content-body">
         {{ post.content|raw }}
     </div>
 
-    <div class="mt-5 pt-4 border-top border-secondary border-opacity-25">
-        <a href="{{ path('app_blog') }}" class="text-warning text-decoration-none">
-            <i class="bi bi-arrow-left"></i> Tüm yazılara dön
+    {# Etiketler #}
+    {% if post.tags is not empty %}
+        <div class="mt-5 pt-4 border-top border-secondary border-opacity-25 d-flex align-items-center gap-2 flex-wrap">
+            <span class="text-secondary small me-1"><i class="bi bi-tags me-1"></i>Etiketler:</span>
+            {% for tag in post.tags %}
+                <span class="badge bg-secondary bg-opacity-25 text-light px-3 py-2 fw-normal">#{{ tag.name }}</span>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    {# Alt Navigasyon #}
+    <div class="mt-5 pt-4 border-top border-secondary border-opacity-25 d-flex justify-content-between align-items-center">
+        <a href="{{ path('app_blog') }}" class="btn btn-outline-warning">
+            <i class="bi bi-arrow-left me-1"></i> Tüm Yazılara Dön
+        </a>
+        <a href="#top" class="btn btn-outline-secondary btn-sm" onclick="window.scrollTo({top: 0, behavior: 'smooth'}); return false;">
+            <i class="bi bi-arrow-up"></i> Yukarı Çık
         </a>
     </div>
 </div>
+
+<script>
+    function copyArticleUrl() {
+        navigator.clipboard.writeText(window.location.href).then(() => {
+            alert('Yazı bağlantısı panoya kopyalandı!');
+        });
+    }
+</script>
 {% endblock %}

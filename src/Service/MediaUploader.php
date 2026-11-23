@@ -3,6 +3,7 @@
 namespace App\Service;
 
 use App\Entity\Media;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\String\Slugger\SluggerInterface;
 
@@ -13,28 +14,48 @@ class MediaUploader
     public function __construct(
         private readonly string $uploadDir,
         private readonly SluggerInterface $slugger,
+        private readonly WebpConverter $webpConverter,
+        private readonly LoggerInterface $logger,
     ) {
     }
 
     public function upload(UploadedFile $file): Media
     {
-        if (!in_array($file->getMimeType(), self::ALLOWED_MIME_TYPES, true)) {
+        if (!$file->isValid()) {
+            throw new \InvalidArgumentException('Yükleme hatası: ' . $file->getErrorMessage());
+        }
+
+        $mimeType = $file->getMimeType();
+        $originalClientName = $file->getClientOriginalName();
+        $extension = $file->guessExtension() ?: 'bin';
+
+        if (!in_array($mimeType, self::ALLOWED_MIME_TYPES, true)) {
             throw new \InvalidArgumentException('Desteklenmeyen dosya türü. Sadece JPG, PNG, WEBP, GIF yükleyebilirsin.');
         }
 
-        $originalName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
+        $originalName = pathinfo($originalClientName, PATHINFO_FILENAME);
         $safeName = $this->slugger->slug($originalName)->lower();
-        $fileName = $safeName . '-' . uniqid() . '.' . $file->guessExtension();
+        $fileName = $safeName . '-' . uniqid() . '.' . $extension;
 
         $file->move($this->uploadDir, $fileName);
 
         $fullPath = $this->uploadDir . '/' . $fileName;
+
+        try {
+            $fullPath = $this->webpConverter->convert($fullPath);
+        } catch (\Throwable $e) {
+            $this->logger->warning('WebP dönüşümü atlandı: ' . $e->getMessage(), [
+                'file' => $fileName,
+            ]);
+        }
+
+        $finalFileName = basename($fullPath);
         $dimensions = @getimagesize($fullPath);
 
         $media = new Media();
-        $media->setPath('uploads/media/' . $fileName);
-        $media->setOriginalName($file->getClientOriginalName());
-        $media->setMimeType($file->getMimeType());
+        $media->setPath('uploads/media/' . $finalFileName);
+        $media->setOriginalName($originalClientName);
+        $media->setMimeType($dimensions['mime'] ?? $mimeType);
         $media->setSize((int) filesize($fullPath));
 
         if ($dimensions !== false) {
