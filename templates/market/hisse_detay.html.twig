@@ -17,21 +17,27 @@
     </div>
 
     <!-- SEKMELER (TABS) -->
-    <ul class="nav nav-tabs mb-4 border-secondary" id="hisseTabs" role="tablist">
+    <style>
+        #hisseTabs { border-bottom: 1px solid #374151; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; }
+        #hisseTabs .nav-link { background: transparent; color: #9ca3af; border: 1px solid transparent; border-top: 2px solid transparent; white-space: nowrap; font-weight: 600; }
+        #hisseTabs .nav-link:hover { color: #f8f9fa; }
+        #hisseTabs .nav-link.active { color: #f8f9fa; background-color: #111827; border-color: #374151 #374151 #111827; border-top-color: #ffc107; }
+    </style>
+    <ul class="nav nav-tabs mb-4" id="hisseTabs" role="tablist">
         <li class="nav-item" role="presentation">
-            <button class="nav-link active bg-transparent text-light border-secondary" id="ozet-tab" data-bs-toggle="tab" data-bs-target="#ozet" type="button" role="tab" aria-selected="true">Hisse Detay</button>
+            <button class="nav-link active" id="ozet-tab" data-bs-toggle="tab" data-bs-target="#ozet" type="button" role="tab" aria-selected="true">Hisse Detay</button>
         </li>
         <li class="nav-item" role="presentation">
-            <button class="nav-link bg-transparent text-secondary border-secondary border-bottom-0" id="teknik-tab" data-bs-toggle="tab" data-bs-target="#teknik" type="button" role="tab" aria-selected="false">Teknik Analiz</button>
+            <button class="nav-link" id="teknik-tab" data-bs-toggle="tab" data-bs-target="#teknik" type="button" role="tab" aria-selected="false">Teknik Analiz</button>
         </li>
         <li class="nav-item" role="presentation">
-            <button class="nav-link bg-transparent text-secondary border-secondary border-bottom-0" id="oranlar-tab" data-bs-toggle="tab" data-bs-target="#oranlar" type="button" role="tab" aria-selected="false">Oranlar</button>
+            <button class="nav-link" id="oranlar-tab" data-bs-toggle="tab" data-bs-target="#oranlar" type="button" role="tab" aria-selected="false">Oranlar</button>
         </li>
         <li class="nav-item" role="presentation">
-            <button class="nav-link bg-transparent text-secondary border-secondary border-bottom-0" id="mali-tab" data-bs-toggle="tab" data-bs-target="#mali" type="button" role="tab" aria-selected="false">Mali Detaylar</button>
+            <button class="nav-link" id="mali-tab" data-bs-toggle="tab" data-bs-target="#mali" type="button" role="tab" aria-selected="false">Mali Detaylar</button>
         </li>
         <li class="nav-item" role="presentation">
-            <button class="nav-link bg-transparent text-secondary border-secondary border-bottom-0" id="haberler-tab" data-bs-toggle="tab" data-bs-target="#haberler" type="button" role="tab" aria-selected="false">Hisse Haberleri</button>
+            <button class="nav-link" id="haberler-tab" data-bs-toggle="tab" data-bs-target="#haberler" type="button" role="tab" aria-selected="false">Hisse Haberleri</button>
         </li>
     </ul>
 
