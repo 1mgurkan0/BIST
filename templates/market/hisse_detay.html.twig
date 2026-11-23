@@ -22,7 +22,10 @@
             <button class="nav-link active bg-transparent text-light border-secondary" id="ozet-tab" data-bs-toggle="tab" data-bs-target="#ozet" type="button" role="tab" aria-selected="true">Hisse Detay</button>
         </li>
         <li class="nav-item" role="presentation">
-            <button class="nav-link bg-transparent text-secondary border-secondary border-bottom-0" id="teknik-tab" data-bs-toggle="tab" data-bs-target="#teknik" type="button" role="tab" aria-selected="false">Tümü</button>
+            <button class="nav-link bg-transparent text-secondary border-secondary border-bottom-0" id="teknik-tab" data-bs-toggle="tab" data-bs-target="#teknik" type="button" role="tab" aria-selected="false">Teknik Analiz</button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link bg-transparent text-secondary border-secondary border-bottom-0" id="oranlar-tab" data-bs-toggle="tab" data-bs-target="#oranlar" type="button" role="tab" aria-selected="false">Oranlar</button>
         </li>
         <li class="nav-item" role="presentation">
             <button class="nav-link bg-transparent text-secondary border-secondary border-bottom-0" id="mali-tab" data-bs-toggle="tab" data-bs-target="#mali" type="button" role="tab" aria-selected="false">Mali Detaylar</button>
@@ -143,13 +146,13 @@
                         <small class="text-secondary fw-bold tracking-widest d-block mb-1">RSI (14)</small>
                         {% set rsi = stock.rsi %}
                         {% set rsi_col = rsi >= 70 ? 'text-danger' : (rsi <= 30 ? 'text-success' : 'text-warning') %}
-                        <span class="fs-4 fw-bold font-monospace {{ rsi_col }}" id="rsiVal">{{ rsi ? rsi|number_format(1, ',', '.') : '-' }}</span>
+                        <span class="fs-4 fw-bold font-monospace {{ rsi_col }}" id="rsiValTeknik">{{ rsi ? rsi|number_format(1, ',', '.') : '-' }}</span>
                     </div>
                     <div class="col-6 col-md-4 col-lg-2 p-3 text-center border-end border-bottom border-lg-bottom-0 border-secondary">
                         <small class="text-secondary fw-bold tracking-widest d-block mb-1">MACD HIST</small>
                         {% set macd = stock.macd_hist %}
                         {% set macd_col = macd > 0 ? 'text-success' : (macd < 0 ? 'text-danger' : 'text-secondary') %}
-                        <span class="fs-4 fw-bold font-monospace {{ macd_col }}" id="macdVal">{{ macd ? macd|number_format(3, ',', '.') : '-' }}</span>
+                        <span class="fs-4 fw-bold font-monospace {{ macd_col }}" id="macdValTeknik">{{ macd ? macd|number_format(3, ',', '.') : '-' }}</span>
                     </div>
                     <div class="col-6 col-md-4 col-lg-2 p-3 text-center border-end border-bottom border-lg-bottom-0 border-secondary">
                         <small class="text-secondary fw-bold tracking-widest d-block mb-1">HACİM (10G)</small>
@@ -276,11 +279,26 @@
                 <h4 class="fw-bold text-light mb-3 border-bottom border-secondary pb-2">
                     <i class="bi bi-newspaper text-warning me-2"></i>Son Haberler & KAP Bildirimleri
                 </h4>
-                <div class="text-center p-5 text-muted">
-                    <i class="bi bi-hourglass-split display-1 d-block mb-3"></i>
-                    <h5>Daha sonra eklenecek</h5>
-                    <p>Bu altyapı şu an boş bırakılmıştır.</p>
-                </div>
+                {% if newsList is empty %}
+                    <div class="text-center p-5 text-secondary">
+                        <i class="bi bi-inbox display-4 d-block mb-3"></i>
+                        <p class="mb-0">Son 7 günde bildirim yok.</p>
+                    </div>
+                {% else %}
+                    <ul class="list-group list-group-flush">
+                        {% for news in newsList %}
+                            <li class="list-group-item bg-transparent border-secondary px-0 py-3">
+                                <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
+                                    <a href="https://www.kap.org.tr/tr/Bildirim/{{ news.kapId|url_encode }}" target="_blank" rel="noopener noreferrer" class="text-light fw-bold text-decoration-none">{{ news.title }}</a>
+                                    <small class="text-secondary font-monospace text-nowrap">{{ news.publishedAt|date('d.m.Y H:i') }}</small>
+                                </div>
+                                {% if news.aiSummary %}
+                                    <div class="small text-secondary mt-2">{{ news.aiSummary }}</div>
+                                {% endif %}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
             </div>
         </div>
 
@@ -301,16 +319,16 @@
                     document.getElementById('lastUpdateText').innerHTML = '<i class="bi bi-arrow-repeat me-1"></i> SON GÜNCELLEME: ' + data.updatedAt;
                     document.getElementById('priceVal').innerText = parseFloat(st.price).toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
                     document.getElementById('changeVal').innerText = Math.abs(parseFloat(st.change_percent)).toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
-                    
+
                     const change = parseFloat(st.change_percent);
                     const colorClass = change > 0 ? 'text-success' : (change < 0 ? 'text-danger' : 'text-secondary');
                     const bgClass = change > 0 ? 'bg-green-soft' : (change < 0 ? 'bg-red-soft' : 'bg-dark');
                     const icon = change > 0 ? '▲' : (change < 0 ? '▼' : '▬');
-                    
+
                     document.getElementById('livePriceCard').children[0].className = 'p-4 border-bottom border-secondary d-flex flex-column flex-md-row justify-content-between align-items-md-center ' + bgClass;
                     document.getElementById('changeContainer').className = 'fs-5 fw-bold d-flex justify-content-md-end align-items-center gap-2 mt-1 ' + colorClass;
                     document.getElementById('changeIcon').innerText = icon;
-                    
+
                     if (st.bam_score !== undefined) {
                         const scoreBg = st.bam_score >= 70 ? 'text-success' : (st.bam_score >= 50 ? 'text-warning' : 'text-danger');
                         document.getElementById('bamScoreVal').innerText = st.bam_score + ' / 100';
@@ -329,6 +347,19 @@
                         const rsiColor = rsi > 70 ? 'text-danger' : (rsi < 30 ? 'text-success' : 'text-warning');
                         document.getElementById('rsiVal').innerText = rsi.toLocaleString('tr-TR', {minimumFractionDigits: 1, maximumFractionDigits: 1});
                         document.getElementById('rsiVal').className = 'fs-4 fw-bold font-monospace ' + rsiColor;
+                    }
+
+                    const rsiT = document.getElementById('rsiValTeknik');
+                    if (rsiT && st.rsi !== null) {
+                        const r = parseFloat(st.rsi);
+                        rsiT.innerText = r.toLocaleString('tr-TR', {minimumFractionDigits: 1, maximumFractionDigits: 1});
+                        rsiT.className = 'fs-4 fw-bold font-monospace ' + (r >= 70 ? 'text-danger' : (r <= 30 ? 'text-success' : 'text-warning'));
+                    }
+                    const macdT = document.getElementById('macdValTeknik');
+                    if (macdT && st.macd_hist !== null) {
+                        const m = parseFloat(st.macd_hist);
+                        macdT.innerText = m.toLocaleString('tr-TR', {minimumFractionDigits: 3, maximumFractionDigits: 3});
+                        macdT.className = 'fs-4 fw-bold font-monospace ' + (m > 0 ? 'text-success' : (m < 0 ? 'text-danger' : 'text-secondary'));
                     }
                 }
             });
