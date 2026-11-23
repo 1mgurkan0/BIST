@@ -6,424 +6,467 @@
 {% endblock %}
 
 {% block content %}
-<div class="container bam-shell pt-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2 class="fw-bold text-light mb-0">
-            <i class="bi bi-bar-chart-fill text-warning me-2"></i>{{ stock.symbol }} Detay
-        </h2>
-        <a href="{{ path('app-home') }}" class="btn btn-outline-secondary rounded-pill px-4">
-            <i class="bi bi-x-lg me-2"></i>Geri Dön
-        </a>
-    </div>
+    <div class="container bam-shell pt-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2 class="fw-bold text-light mb-0">
+                <i class="bi bi-bar-chart-fill text-warning me-2"></i>{{ stock.symbol }} Detay
+            </h2>
+            <a href="{{ path('app-home') }}" class="btn btn-outline-secondary rounded-pill px-4">
+                <i class="bi bi-x-lg me-2"></i>Geri Dön
+            </a>
+        </div>
 
-    <!-- SEKMELER (TABS) -->
-    <style>
-        #hisseTabs { border-bottom: 1px solid #374151; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; }
-        #hisseTabs .nav-link { background: transparent; color: #9ca3af; border: 1px solid transparent; border-top: 2px solid transparent; white-space: nowrap; font-weight: 600; }
-        #hisseTabs .nav-link:hover { color: #f8f9fa; }
-        #hisseTabs .nav-link.active { color: #f8f9fa; background-color: #111827; border-color: #374151 #374151 #111827; border-top-color: #ffc107; }
-    </style>
-    <ul class="nav nav-tabs mb-4" id="hisseTabs" role="tablist">
-        <li class="nav-item" role="presentation">
-            <button class="nav-link active" id="ozet-tab" data-bs-toggle="tab" data-bs-target="#ozet" type="button" role="tab" aria-selected="true">Hisse Detay</button>
-        </li>
-        <li class="nav-item" role="presentation">
-            <button class="nav-link" id="teknik-tab" data-bs-toggle="tab" data-bs-target="#teknik" type="button" role="tab" aria-selected="false">Teknik Analiz</button>
-        </li>
-        <li class="nav-item" role="presentation">
-            <button class="nav-link" id="oranlar-tab" data-bs-toggle="tab" data-bs-target="#oranlar" type="button" role="tab" aria-selected="false">Oranlar</button>
-        </li>
-        <li class="nav-item" role="presentation">
-            <button class="nav-link" id="mali-tab" data-bs-toggle="tab" data-bs-target="#mali" type="button" role="tab" aria-selected="false">Mali Detaylar</button>
-        </li>
-        <li class="nav-item" role="presentation">
-            <button class="nav-link" id="haberler-tab" data-bs-toggle="tab" data-bs-target="#haberler" type="button" role="tab" aria-selected="false">Hisse Haberleri</button>
-        </li>
-    </ul>
+        <!-- SEKMELER (TABS) -->
+        <style>
+            #hisseTabs { border-bottom: 1px solid #374151; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; }
+            #hisseTabs .nav-link { background: transparent; color: #9ca3af; border: 1px solid transparent; border-top: 2px solid transparent; white-space: nowrap; font-weight: 600; }
+            #hisseTabs .nav-link:hover { color: #f8f9fa; }
+            #hisseTabs .nav-link.active { color: #f8f9fa; background-color: #111827; border-color: #374151 #374151 #111827; border-top-color: #ffc107; }
+        </style>
+        <ul class="nav nav-tabs mb-4" id="hisseTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="ozet-tab" data-bs-toggle="tab" data-bs-target="#ozet" type="button" role="tab" aria-selected="true">Hisse Detay</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="teknik-tab" data-bs-toggle="tab" data-bs-target="#teknik" type="button" role="tab" aria-selected="false">Teknik Analiz</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="oranlar-tab" data-bs-toggle="tab" data-bs-target="#oranlar" type="button" role="tab" aria-selected="false">Oranlar</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="mali-tab" data-bs-toggle="tab" data-bs-target="#mali" type="button" role="tab" aria-selected="false">Mali Detaylar</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="haberler-tab" data-bs-toggle="tab" data-bs-target="#haberler" type="button" role="tab" aria-selected="false">Hisse Haberleri</button>
+            </li>
+        </ul>
 
-    <div class="tab-content" id="hisseTabsContent">
-        
-        <!-- SEKME 1: HİSSE DETAY (ÖZET) -->
-        <div class="tab-pane fade show active" id="ozet" role="tabpanel" aria-labelledby="ozet-tab">
-            <!-- BÖLÜM A: FİYAT BANDI -->
-            <div class="card-custom p-0 rounded-4 overflow-hidden border-secondary shadow-lg mb-4" id="livePriceCard">
-                {% set change = stock.change_percent %}
-                {% set bg_class = change > 0 ? 'bg-green-soft' : (change < 0 ? 'bg-red-soft' : 'bg-dark') %}
-                {% set text_renk = change > 0 ? 'text-success' : (change < 0 ? 'text-danger' : 'text-secondary') %}
-                {% set ikon = change > 0 ? '▲' : (change < 0 ? '▼' : '▬') %}
-                
-                <div class="p-4 border-bottom border-secondary d-flex flex-column flex-md-row justify-content-between align-items-md-center {{ bg_class }}">
-                    <div>
-                        <h1 class="display-3 fw-bolder text-light mb-1">{{ stock.symbol }}</h1>
-                        <div class="text-secondary small font-monospace" id="lastUpdateText">
-                            <i class="bi bi-arrow-repeat me-1"></i> SON GÜNCELLEME: {{ lastUpdate }}
+        <div class="tab-content" id="hisseTabsContent">
+
+            <!-- SEKME 1: HİSSE DETAY (ÖZET) -->
+            <div class="tab-pane fade show active" id="ozet" role="tabpanel" aria-labelledby="ozet-tab">
+                <!-- BÖLÜM A: FİYAT BANDI -->
+                <div class="card-custom p-0 rounded-4 overflow-hidden border-secondary shadow-lg mb-4" id="livePriceCard">
+                    {% set change = stock.change_percent %}
+                    {% set bg_class = change > 0 ? 'bg-green-soft' : (change < 0 ? 'bg-red-soft' : 'bg-dark') %}
+                    {% set text_renk = change > 0 ? 'text-success' : (change < 0 ? 'text-danger' : 'text-secondary') %}
+                    {% set ikon = change > 0 ? '▲' : (change < 0 ? '▼' : '▬') %}
+
+                    <div class="p-4 border-bottom border-secondary d-flex flex-column flex-md-row justify-content-between align-items-md-center {{ bg_class }}">
+                        <div>
+                            <h1 class="display-3 fw-bolder text-light mb-1">{{ stock.symbol }}</h1>
+                            <div class="text-secondary small font-monospace" id="lastUpdateText">
+                                <i class="bi bi-arrow-repeat me-1"></i> SON GÜNCELLEME: {{ lastUpdate }}
+                            </div>
                         </div>
-                    </div>
-                    <div class="text-md-end mt-3 mt-md-0">
-                        <div class="display-5 font-monospace fw-bold text-white">
-                            <span id="priceVal">{{ stock.price|number_format(2, ',', '.') }}</span>
-                            <span class="fs-4 text-secondary">TL</span>
-                        </div>
-                        <div class="fs-5 fw-bold {{ text_renk }} d-flex justify-content-md-end align-items-center gap-2 mt-1" id="changeContainer">
-                            <span id="changeIcon">{{ ikon }}</span>
-                            <span class="badge bg-dark text-light border border-secondary rounded-pill px-3 py-2">
+                        <div class="text-md-end mt-3 mt-md-0">
+                            <div class="display-5 font-monospace fw-bold text-white">
+                                <span id="priceVal">{{ stock.price|number_format(2, ',', '.') }}</span>
+                                <span class="fs-4 text-secondary">TL</span>
+                            </div>
+                            <div class="fs-5 fw-bold {{ text_renk }} d-flex justify-content-md-end align-items-center gap-2 mt-1" id="changeContainer">
+                                <span id="changeIcon">{{ ikon }}</span>
+                                <span class="badge bg-dark text-light border border-secondary rounded-pill px-3 py-2">
                                 %<span id="changeVal">{{ stock.change_percent|abs|number_format(2, ',', '.') }}</span>
                             </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row g-0 border-bottom border-secondary" style="background-color: #1e293b;">
+                        <div class="col-6 col-md-3 p-3 text-center border-end border-bottom border-md-bottom-0 border-secondary">
+                            <small class="text-secondary fw-bold tracking-widest d-block mb-1">BAM SKORU</small>
+                            {% set score_bg = stock.bam_score >= 70 ? 'text-success' : (stock.bam_score >= 50 ? 'text-warning' : 'text-danger') %}
+                            <span class="fs-4 fw-bold font-monospace {{ score_bg }}" id="bamScoreVal">{{ stock.bam_score }} / 100</span>
+                        </div>
+                        <div class="col-6 col-md-3 p-3 text-center border-end-md border-bottom border-md-bottom-0 border-secondary">
+                            <small class="text-secondary fw-bold tracking-widest d-block mb-1">RSI (14)</small>
+                            {% set rsi_renk = stock.rsi is not null ? (stock.rsi > 70 ? 'text-danger' : (stock.rsi < 30 ? 'text-success' : 'text-warning')) : 'text-secondary' %}
+                            <span class="fs-4 fw-bold font-monospace {{ rsi_renk }}" id="rsiVal">{{ stock.rsi ? stock.rsi|number_format(1, ',', '.') : '-' }}</span>
+                        </div>
+                        <div class="col-6 col-md-3 p-3 text-center border-end border-secondary">
+                            <small class="text-secondary fw-bold tracking-widest d-block mb-1">MACD</small>
+                            {% set macd_text = stock.macd_hist is not null ? (stock.macd_hist > 0 ? 'AL' : 'SAT') : '-' %}
+                            {% set macd_col = stock.macd_hist is not null ? (stock.macd_hist > 0 ? 'text-success' : 'text-danger') : 'text-secondary' %}
+                            <span class="fs-4 fw-bold font-monospace {{ macd_col }}" id="macdVal">{{ macd_text }}</span>
+                        </div>
+                        <div class="col-6 col-md-3 p-3 text-center border-secondary">
+                            <small class="text-secondary fw-bold tracking-widest d-block mb-1">ÖNC. KAPANIŞ</small>
+                            <span class="fs-4 fw-bold font-monospace text-light">{{ stock.previous_close|number_format(2, ',', '.') }}</span>
                         </div>
                     </div>
                 </div>
 
-                <div class="row g-0 border-bottom border-secondary" style="background-color: #1e293b;">
-                    <div class="col-6 col-md-3 p-3 text-center border-end border-bottom border-md-bottom-0 border-secondary">
-                        <small class="text-secondary fw-bold tracking-widest d-block mb-1">BAM SKORU</small>
-                        {% set score_bg = stock.bam_score >= 70 ? 'text-success' : (stock.bam_score >= 50 ? 'text-warning' : 'text-danger') %}
-                        <span class="fs-4 fw-bold font-monospace {{ score_bg }}" id="bamScoreVal">{{ stock.bam_score }} / 100</span>
+                <!-- FİYAT GRAFİĞİ -->
+                <div class="card-custom p-0 rounded-4 overflow-hidden border-secondary shadow-lg mb-4" style="background-color: #111827;">
+                    <div class="p-3 border-bottom border-secondary bg-dark d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <h5 class="fw-bold text-light mb-0">
+                            <i class="bi bi-graph-up text-warning me-2"></i>Fiyat Grafiği
+                        </h5>
+                        <div class="btn-group btn-group-sm" role="group">
+                            <button type="button" class="btn btn-outline-secondary btn-sm tf-btn disabled text-muted" data-range="1wk" title="Yakında">1H</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm tf-btn" data-range="1mo" onclick="updateChartRange('1mo')">1A</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm tf-btn active" data-range="6mo" onclick="updateChartRange('6mo')">6A</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm tf-btn" data-range="1y" onclick="updateChartRange('1y')">1Y</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm tf-btn" data-range="3y" onclick="updateChartRange('3y')">3Y</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm tf-btn" data-range="max" onclick="updateChartRange('max')">Tümü</button>
+                        </div>
                     </div>
-                    <div class="col-6 col-md-3 p-3 text-center border-end-md border-bottom border-md-bottom-0 border-secondary">
-                        <small class="text-secondary fw-bold tracking-widest d-block mb-1">RSI (14)</small>
-                        {% set rsi_renk = stock.rsi is not null ? (stock.rsi > 70 ? 'text-danger' : (stock.rsi < 30 ? 'text-success' : 'text-warning')) : 'text-secondary' %}
-                        <span class="fs-4 fw-bold font-monospace {{ rsi_renk }}" id="rsiVal">{{ stock.rsi ? stock.rsi|number_format(1, ',', '.') : '-' }}</span>
-                    </div>
-                    <div class="col-6 col-md-3 p-3 text-center border-end border-secondary">
-                        <small class="text-secondary fw-bold tracking-widest d-block mb-1">MACD</small>
-                        {% set macd_text = stock.macd_hist is not null ? (stock.macd_hist > 0 ? 'AL' : 'SAT') : '-' %}
-                        {% set macd_col = stock.macd_hist is not null ? (stock.macd_hist > 0 ? 'text-success' : 'text-danger') : 'text-secondary' %}
-                        <span class="fs-4 fw-bold font-monospace {{ macd_col }}" id="macdVal">{{ macd_text }}</span>
-                    </div>
-                    <div class="col-6 col-md-3 p-3 text-center border-secondary">
-                        <small class="text-secondary fw-bold tracking-widest d-block mb-1">ÖNC. KAPANIŞ</small>
-                        <span class="fs-4 fw-bold font-monospace text-light">{{ stock.previous_close|number_format(2, ',', '.') }}</span>
+                    <div style="height: 400px; width: 100%; padding: 20px;">
+                        <canvas id="priceChart"></canvas>
                     </div>
                 </div>
-            </div>
 
-            <!-- FİYAT GRAFİĞİ -->
-            <div class="card-custom p-0 rounded-4 overflow-hidden border-secondary shadow-lg mb-4" style="background-color: #111827;">
-                <div class="p-3 border-bottom border-secondary bg-dark d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <h5 class="fw-bold text-light mb-0">
-                        <i class="bi bi-graph-up text-warning me-2"></i>Fiyat Grafiği
-                    </h5>
-                    <div class="btn-group btn-group-sm" role="group">
-                        <button type="button" class="btn btn-outline-secondary btn-sm tf-btn disabled text-muted" data-range="1wk" title="Yakında">1H</button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm tf-btn" data-range="1mo" onclick="updateChartRange('1mo')">1A</button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm tf-btn active" data-range="6mo" onclick="updateChartRange('6mo')">6A</button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm tf-btn" data-range="1y" onclick="updateChartRange('1y')">1Y</button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm tf-btn" data-range="3y" onclick="updateChartRange('3y')">3Y</button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm tf-btn" data-range="max" onclick="updateChartRange('max')">Tümü</button>
+                {% if stock.ai_log %}
+                    <div class="card-custom p-4 shadow-sm border-secondary mb-4" style="background-color: #111827;">
+                        <h5 class="fw-bold text-light mb-3 border-bottom border-secondary pb-2">
+                            <i class="bi bi-robot text-warning me-2"></i>BAM AI Yorumu
+                        </h5>
+                        <div class="mb-3">
+                            <span class="badge bg-dark border border-secondary text-light fs-6 px-3 py-2">{{ stock.ai_log.status|capitalize }}</span>
+                            <div class="small text-secondary mt-2">
+                                <i class="bi bi-clock"></i> AI Üretim: {{ stock.ai_log.scanDate|date('d.m.Y H:i') }}
+                            </div>
+                        </div>
+                        {% if stock.ai_log.reasons %}
+                            <ul class="list-unstyled mb-0 lh-lg">
+                                {% for reason in stock.ai_log.reasons %}
+                                    <li class="mb-2 text-light small"><i class="bi bi-check2-circle text-success me-2"></i>{{ reason }}</li>
+                                {% endfor %}
+                            </ul>
+                        {% endif %}
                     </div>
-                </div>
-                <div style="height: 400px; width: 100%; padding: 20px;">
-                    <canvas id="priceChart"></canvas>
-                </div>
-            </div>
-
-            {% if stock.ai_log %}
-            <div class="card-custom p-4 shadow-sm border-secondary mb-4" style="background-color: #111827;">
-                <h5 class="fw-bold text-light mb-3 border-bottom border-secondary pb-2">
-                    <i class="bi bi-robot text-warning me-2"></i>BAM AI Yorumu
-                </h5>
-                <div class="mb-3">
-                    <span class="badge bg-dark border border-secondary text-light fs-6 px-3 py-2">{{ stock.ai_log.status|capitalize }}</span>
-                    <div class="small text-secondary mt-2">
-                        <i class="bi bi-clock"></i> AI Üretim: {{ stock.ai_log.scanDate|date('d.m.Y H:i') }}
-                    </div>
-                </div>
-                {% if stock.ai_log.reasons %}
-                    <ul class="list-unstyled mb-0 lh-lg">
-                        {% for reason in stock.ai_log.reasons %}
-                            <li class="mb-2 text-light small"><i class="bi bi-check2-circle text-success me-2"></i>{{ reason }}</li>
-                        {% endfor %}
-                    </ul>
                 {% endif %}
             </div>
-            {% endif %}
-        </div>
 
-        <!-- SEKME 2: TEKNİK ANALİZ -->
-        <div class="tab-pane fade" id="teknik" role="tabpanel" aria-labelledby="teknik-tab">
-            <div class="card-custom p-0 rounded-4 overflow-hidden border-secondary shadow-lg mb-4" style="background-color: #111827;">
-                <div class="p-3 border-bottom border-secondary bg-dark">
-                    <h5 class="fw-bold text-light mb-0">
-                        <i class="bi bi-activity text-warning me-2"></i>Temel Göstergeler
-                    </h5>
+            <!-- SEKME 2: TEKNİK ANALİZ -->
+            <div class="tab-pane fade" id="teknik" role="tabpanel" aria-labelledby="teknik-tab">
+                <div class="card-custom p-0 rounded-4 overflow-hidden border-secondary shadow-lg mb-4" style="background-color: #111827;">
+                    <div class="p-3 border-bottom border-secondary bg-dark">
+                        <h5 class="fw-bold text-light mb-0">
+                            <i class="bi bi-activity text-warning me-2"></i>Temel Göstergeler
+                        </h5>
+                    </div>
+                    <div class="row g-0">
+                        <div class="col-6 col-md-4 col-lg-2 p-3 text-center border-end border-bottom border-lg-bottom-0 border-secondary">
+                            <small class="text-secondary fw-bold tracking-widest d-block mb-1">RSI (14)</small>
+                            {% set rsi = stock.rsi %}
+                            {% set rsi_col = rsi >= 70 ? 'text-danger' : (rsi <= 30 ? 'text-success' : 'text-warning') %}
+                            <span class="fs-4 fw-bold font-monospace {{ rsi_col }}" id="rsiValTeknik">{{ rsi ? rsi|number_format(1, ',', '.') : '-' }}</span>
+                        </div>
+                        <div class="col-6 col-md-4 col-lg-2 p-3 text-center border-end border-bottom border-lg-bottom-0 border-secondary">
+                            <small class="text-secondary fw-bold tracking-widest d-block mb-1">MACD HIST</small>
+                            {% set macd = stock.macd_hist %}
+                            {% set macd_col = macd > 0 ? 'text-success' : (macd < 0 ? 'text-danger' : 'text-secondary') %}
+                            <span class="fs-4 fw-bold font-monospace {{ macd_col }}" id="macdValTeknik">{{ macd ? macd|number_format(3, ',', '.') : '-' }}</span>
+                        </div>
+                        <div class="col-6 col-md-4 col-lg-2 p-3 text-center border-end border-bottom border-lg-bottom-0 border-secondary">
+                            <small class="text-secondary fw-bold tracking-widest d-block mb-1">HACİM (10G)</small>
+                            {% set vol_ratio = stock.technical.volumeRatio20|default(stock.volume_ratio|default(null)) %}
+                            {% set vol_col = vol_ratio and vol_ratio > 1.2 ? 'text-success' : (vol_ratio and vol_ratio < 0.8 ? 'text-danger' : 'text-light') %}
+                            <span class="fs-4 fw-bold font-monospace {{ vol_col }}">{{ vol_ratio ? vol_ratio|number_format(2, ',', '.') ~ 'x' : '-' }}</span>
+                        </div>
+                        <div class="col-6 col-md-4 col-lg-2 p-3 text-center border-end border-bottom border-md-bottom-0 border-secondary">
+                            <small class="text-secondary fw-bold tracking-widest d-block mb-1">SMA20</small>
+                            {% set sma20d = stock.technical.distances.distanceToSma20|default(null) %}
+                            {% set sma20c = sma20d > 0 ? 'text-success' : (sma20d < 0 ? 'text-danger' : 'text-secondary') %}
+                            <span class="fs-4 fw-bold font-monospace {{ sma20c }}">{{ sma20d ? '%' ~ sma20d|abs|number_format(1, ',', '.') ~ (sma20d > 0 ? ' Üst' : ' Alt') : '-' }}</span>
+                        </div>
+                        <div class="col-6 col-md-4 col-lg-2 p-3 text-center border-end border-bottom border-md-bottom-0 border-secondary">
+                            <small class="text-secondary fw-bold tracking-widest d-block mb-1">SMA50</small>
+                            {% set sma50d = stock.technical.distances.distanceToSma50|default(null) %}
+                            {% set sma50c = sma50d > 0 ? 'text-success' : (sma50d < 0 ? 'text-danger' : 'text-secondary') %}
+                            <span class="fs-4 fw-bold font-monospace {{ sma50c }}">{{ sma50d ? '%' ~ sma50d|abs|number_format(1, ',', '.') ~ (sma50d > 0 ? ' Üst' : ' Alt') : '-' }}</span>
+                        </div>
+                        <div class="col-6 col-md-4 col-lg-2 p-3 text-center border-secondary">
+                            <small class="text-secondary fw-bold tracking-widest d-block mb-1">SMA200</small>
+                            {% set sma200d = stock.technical.distances.distanceToSma200|default(null) %}
+                            {% set sma200c = sma200d > 0 ? 'text-success' : (sma200d < 0 ? 'text-danger' : 'text-secondary') %}
+                            <span class="fs-4 fw-bold font-monospace {{ sma200c }}">{{ sma200d ? '%' ~ sma200d|abs|number_format(1, ',', '.') ~ (sma200d > 0 ? ' Üst' : ' Alt') : '-' }}</span>
+                        </div>
+                    </div>
                 </div>
-                <div class="row g-0">
-                    <div class="col-6 col-md-4 col-lg-2 p-3 text-center border-end border-bottom border-lg-bottom-0 border-secondary">
-                        <small class="text-secondary fw-bold tracking-widest d-block mb-1">RSI (14)</small>
-                        {% set rsi = stock.rsi %}
-                        {% set rsi_col = rsi >= 70 ? 'text-danger' : (rsi <= 30 ? 'text-success' : 'text-warning') %}
-                        <span class="fs-4 fw-bold font-monospace {{ rsi_col }}" id="rsiValTeknik">{{ rsi ? rsi|number_format(1, ',', '.') : '-' }}</span>
+
+                {% set tech = stock.technical|default({}) %}
+                {% set sma10 = tech.sma10|default(null) %}
+                {% set stoch5 = tech.stochastic5|default(null) %}
+                {% set cci14 = tech.cci14|default(null) %}
+                {% set ema20 = tech.ema20|default(null) %}
+                {% set ema50 = tech.ema50|default(null) %}
+                {% set bbUpper = tech.bollinger.upper|default(null) %}
+                {% set bbMiddle = tech.bollinger.middle|default(null) %}
+                {% set bbLower = tech.bollinger.lower|default(null) %}
+                {% set bbPctB = tech.bollinger.percentB|default(null) %}
+
+                <div class="card-custom p-0 rounded-4 overflow-hidden border-secondary shadow-lg mb-4" style="background-color: #111827;">
+                    <div class="p-3 border-bottom border-secondary bg-dark">
+                        <h5 class="fw-bold text-light mb-0">İlave Göstergeler</h5>
                     </div>
-                    <div class="col-6 col-md-4 col-lg-2 p-3 text-center border-end border-bottom border-lg-bottom-0 border-secondary">
-                        <small class="text-secondary fw-bold tracking-widest d-block mb-1">MACD HIST</small>
-                        {% set macd = stock.macd_hist %}
-                        {% set macd_col = macd > 0 ? 'text-success' : (macd < 0 ? 'text-danger' : 'text-secondary') %}
-                        <span class="fs-4 fw-bold font-monospace {{ macd_col }}" id="macdValTeknik">{{ macd ? macd|number_format(3, ',', '.') : '-' }}</span>
+                    <div class="row g-0">
+                        <div class="col-4 p-3 text-center border-end border-secondary">
+                            <small class="text-secondary fw-bold tracking-widest d-block mb-1">MA (10)</small>
+                            <span class="fs-5 fw-bold font-monospace text-light">{{ sma10 is not null ? sma10|number_format(2, ',', '.') : '-' }}</span>
+                        </div>
+                        <div class="col-4 p-3 text-center border-end border-secondary">
+                            <small class="text-secondary fw-bold tracking-widest d-block mb-1">STOCHASTIC (5)</small>
+                            <span class="fs-5 fw-bold font-monospace text-light">{{ stoch5 is not null ? stoch5|number_format(1, ',', '.') : '-' }}</span>
+                        </div>
+                        <div class="col-4 p-3 text-center border-secondary">
+                            <small class="text-secondary fw-bold tracking-widest d-block mb-1">CCI (14)</small>
+                            <span class="fs-5 fw-bold font-monospace text-light">{{ cci14 is not null ? cci14|number_format(1, ',', '.') : '-' }}</span>
+                        </div>
                     </div>
-                    <div class="col-6 col-md-4 col-lg-2 p-3 text-center border-end border-bottom border-lg-bottom-0 border-secondary">
-                        <small class="text-secondary fw-bold tracking-widest d-block mb-1">HACİM (10G)</small>
-                        {% set vol_ratio = stock.technical.volumeRatio20|default(stock.volume_ratio|default(null)) %}
-                        {% set vol_col = vol_ratio and vol_ratio > 1.2 ? 'text-success' : (vol_ratio and vol_ratio < 0.8 ? 'text-danger' : 'text-light') %}
-                        <span class="fs-4 fw-bold font-monospace {{ vol_col }}">{{ vol_ratio ? vol_ratio|number_format(2, ',', '.') ~ 'x' : '-' }}</span>
+                </div>
+
+                <div class="card-custom p-0 rounded-4 overflow-hidden border-secondary shadow-lg mb-4" style="background-color: #111827;">
+                    <div class="p-3 border-bottom border-secondary bg-dark">
+                        <h5 class="fw-bold text-light mb-0">Üstel Ortalamalar ve Bollinger (20, 2σ)</h5>
                     </div>
-                    <div class="col-6 col-md-4 col-lg-2 p-3 text-center border-end border-bottom border-md-bottom-0 border-secondary">
-                        <small class="text-secondary fw-bold tracking-widest d-block mb-1">SMA20</small>
-                        {% set sma20d = stock.technical.distances.distanceToSma20|default(null) %}
-                        {% set sma20c = sma20d > 0 ? 'text-success' : (sma20d < 0 ? 'text-danger' : 'text-secondary') %}
-                        <span class="fs-4 fw-bold font-monospace {{ sma20c }}">{{ sma20d ? '%' ~ sma20d|abs|number_format(1, ',', '.') ~ (sma20d > 0 ? ' Üst' : ' Alt') : '-' }}</span>
+                    <div class="row g-0">
+                        <div class="col-6 col-md-4 col-lg-2 p-3 text-center border-end border-bottom border-secondary">
+                            <small class="text-secondary fw-bold tracking-widest d-block mb-1">EMA20</small>
+                            <span class="fs-5 fw-bold font-monospace text-light">{{ ema20 is not null ? ema20|number_format(2, ',', '.') : '-' }}</span>
+                        </div>
+                        <div class="col-6 col-md-4 col-lg-2 p-3 text-center border-end border-bottom border-secondary">
+                            <small class="text-secondary fw-bold tracking-widest d-block mb-1">EMA50</small>
+                            <span class="fs-5 fw-bold font-monospace text-light">{{ ema50 is not null ? ema50|number_format(2, ',', '.') : '-' }}</span>
+                        </div>
+                        <div class="col-6 col-md-4 col-lg-2 p-3 text-center border-end border-bottom border-secondary">
+                            <small class="text-secondary fw-bold tracking-widest d-block mb-1">BB ÜST</small>
+                            <span class="fs-5 fw-bold font-monospace text-light">{{ bbUpper is not null ? bbUpper|number_format(2, ',', '.') : '-' }}</span>
+                        </div>
+                        <div class="col-6 col-md-4 col-lg-2 p-3 text-center border-end border-bottom border-secondary">
+                            <small class="text-secondary fw-bold tracking-widest d-block mb-1">BB ORTA</small>
+                            <span class="fs-5 fw-bold font-monospace text-light">{{ bbMiddle is not null ? bbMiddle|number_format(2, ',', '.') : '-' }}</span>
+                        </div>
+                        <div class="col-6 col-md-4 col-lg-2 p-3 text-center border-end border-bottom border-secondary">
+                            <small class="text-secondary fw-bold tracking-widest d-block mb-1">BB ALT</small>
+                            <span class="fs-5 fw-bold font-monospace text-light">{{ bbLower is not null ? bbLower|number_format(2, ',', '.') : '-' }}</span>
+                        </div>
+                        <div class="col-6 col-md-4 col-lg-2 p-3 text-center border-bottom border-secondary">
+                            <small class="text-secondary fw-bold tracking-widest d-block mb-1">%B</small>
+                            <span class="fs-5 fw-bold font-monospace text-light">{{ bbPctB is not null ? bbPctB|number_format(2, ',', '.') : '-' }}</span>
+                        </div>
                     </div>
-                    <div class="col-6 col-md-4 col-lg-2 p-3 text-center border-end border-bottom border-md-bottom-0 border-secondary">
-                        <small class="text-secondary fw-bold tracking-widest d-block mb-1">SMA50</small>
-                        {% set sma50d = stock.technical.distances.distanceToSma50|default(null) %}
-                        {% set sma50c = sma50d > 0 ? 'text-success' : (sma50d < 0 ? 'text-danger' : 'text-secondary') %}
-                        <span class="fs-4 fw-bold font-monospace {{ sma50c }}">{{ sma50d ? '%' ~ sma50d|abs|number_format(1, ',', '.') ~ (sma50d > 0 ? ' Üst' : ' Alt') : '-' }}</span>
-                    </div>
-                    <div class="col-6 col-md-4 col-lg-2 p-3 text-center border-secondary">
-                        <small class="text-secondary fw-bold tracking-widest d-block mb-1">SMA200</small>
-                        {% set sma200d = stock.technical.distances.distanceToSma200|default(null) %}
-                        {% set sma200c = sma200d > 0 ? 'text-success' : (sma200d < 0 ? 'text-danger' : 'text-secondary') %}
-                        <span class="fs-4 fw-bold font-monospace {{ sma200c }}">{{ sma200d ? '%' ~ sma200d|abs|number_format(1, ',', '.') ~ (sma200d > 0 ? ' Üst' : ' Alt') : '-' }}</span>
+                </div>
+            </div>
+
+            <!-- SEKME 3: ORANLAR -->
+            <div class="tab-pane fade" id="oranlar" role="tabpanel" aria-labelledby="oranlar-tab">
+                <div class="card-custom p-4 shadow-sm border-secondary mb-4" style="background-color: #111827;">
+                    <h4 class="fw-bold text-light mb-3 border-bottom border-secondary pb-2">
+                        <i class="bi bi-calculator text-warning me-2"></i>Değerleme Oranları
+                    </h4>
+                    <div class="row g-3 text-center">
+                        <div class="col-6 col-md-4 mb-3">
+                            <small class="text-secondary fw-bold tracking-widest d-block">F/K ORANI</small>
+                            <span class="fs-5 fw-bold font-monospace text-light">{{ fundamentals.pe_ratio|default(null) ? fundamentals.pe_ratio|number_format(2, ',', '.') : '-' }}</span>
+                        </div>
+                        <div class="col-6 col-md-4 mb-3">
+                            <small class="text-secondary fw-bold tracking-widest d-block">PD/DD</small>
+                            <span class="fs-5 fw-bold font-monospace text-light">{{ fundamentals.price_to_book|default(null) ? fundamentals.price_to_book|number_format(2, ',', '.') : '-' }}</span>
+                        </div>
+                        <div class="col-6 col-md-4 mb-3">
+                            <small class="text-secondary fw-bold tracking-widest d-block">BETA</small>
+                            <span class="fs-5 fw-bold font-monospace text-light">{{ fundamentals.beta|default(null) ? fundamentals.beta|number_format(2, ',', '.') : '-' }}</span>
+                        </div>
+                        <div class="col-6 col-md-4 mb-3">
+                            <small class="text-secondary fw-bold tracking-widest d-block">HALKA AÇIKLIK</small>
+                            <span class="fs-5 fw-bold font-monospace text-light">{{ fundamentals.float_shares|default(null) and fundamentals.shares|default(null) ? '%' ~ ((fundamentals.float_shares / fundamentals.shares) * 100)|number_format(2, ',', '.') : '-' }}</span>
+                        </div>
+                        <div class="col-6 col-md-4 mb-3">
+                            <small class="text-secondary fw-bold tracking-widest d-block">BIST-100 AĞIRLIĞI</small>
+                            <span class="fs-5 fw-bold font-monospace text-light">{{ fundamentals.bist100_weight|default(null) ? '%' ~ fundamentals.bist100_weight|number_format(2, ',', '.') : '-' }}</span>
+                        </div>
+                        <div class="col-6 col-md-4 mb-3">
+                            <small class="text-secondary fw-bold tracking-widest d-block">DİBE UZAKLIK (52H)</small>
+                            {% set low52 = stock.technical.levels.low52w|default(null) %}
+                            <span class="fs-5 fw-bold font-monospace text-light">{{ low52 and stock.price ? '%' ~ (((stock.price - low52) / low52) * 100)|number_format(1, ',', '.') : '-' }}</span>
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <div class="card-custom p-0 rounded-4 overflow-hidden border-secondary shadow-lg mb-4" style="background-color: #111827;">
-                <div class="p-3 border-bottom border-secondary bg-dark">
-                    <h5 class="fw-bold text-light mb-0">İlave Göstergeler</h5>
-                </div>
-                <div class="row g-0">
-                    <div class="col-4 p-3 text-center border-end border-secondary">
-                        <small class="text-secondary fw-bold tracking-widest d-block mb-1">MA (10)</small>
-                        <span class="fs-5 fw-bold font-monospace text-light">{{ stock.technical.sma10|default('Yakında') }}</span>
-                    </div>
-                    <div class="col-4 p-3 text-center border-end border-secondary">
-                        <small class="text-secondary fw-bold tracking-widest d-block mb-1">STOCHASTIC (5)</small>
-                        <span class="fs-5 fw-bold font-monospace text-light">{{ stock.technical.stochastic5|default('Yakında') }}</span>
-                    </div>
-                    <div class="col-4 p-3 text-center border-secondary">
-                        <small class="text-secondary fw-bold tracking-widest d-block mb-1">CCI (14)</small>
-                        <span class="fs-5 fw-bold font-monospace text-light">{{ stock.technical.cci14|default('Yakında') }}</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- SEKME 3: ORANLAR -->
-        <div class="tab-pane fade" id="oranlar" role="tabpanel" aria-labelledby="oranlar-tab">
-            <div class="card-custom p-4 shadow-sm border-secondary mb-4" style="background-color: #111827;">
-                <h4 class="fw-bold text-light mb-3 border-bottom border-secondary pb-2">
-                    <i class="bi bi-calculator text-warning me-2"></i>Değerleme Oranları
-                </h4>
-                <div class="row g-3 text-center">
-                    <div class="col-6 col-md-4 mb-3">
-                        <small class="text-secondary fw-bold tracking-widest d-block">F/K ORANI</small>
-                        <span class="fs-5 fw-bold font-monospace text-light">{{ fundamentals.pe_ratio|default(null) ? fundamentals.pe_ratio|number_format(2, ',', '.') : '-' }}</span>
-                    </div>
-                    <div class="col-6 col-md-4 mb-3">
-                        <small class="text-secondary fw-bold tracking-widest d-block">PD/DD</small>
-                        <span class="fs-5 fw-bold font-monospace text-light">{{ fundamentals.price_to_book|default(null) ? fundamentals.price_to_book|number_format(2, ',', '.') : '-' }}</span>
-                    </div>
-                                        <div class="col-6 col-md-4 mb-3">
-                        <small class="text-secondary fw-bold tracking-widest d-block">BETA</small>
-                        <span class="fs-5 fw-bold font-monospace text-light">{{ fundamentals.beta|default(null) ? fundamentals.beta|number_format(2, ',', '.') : '-' }}</span>
-                    </div>
-                    <div class="col-6 col-md-4 mb-3">
-                        <small class="text-secondary fw-bold tracking-widest d-block">HALKA AÇIKLIK</small>
-                        <span class="fs-5 fw-bold font-monospace text-light">{{ fundamentals.float_shares|default(null) and fundamentals.shares|default(null) ? '%' ~ ((fundamentals.float_shares / fundamentals.shares) * 100)|number_format(2, ',', '.') : '-' }}</span>
-                    </div>
-                    <div class="col-6 col-md-4 mb-3">
-                        <small class="text-secondary fw-bold tracking-widest d-block">BIST-100 AĞIRLIĞI</small>
-                        <span class="fs-5 fw-bold font-monospace text-light">{{ fundamentals.bist100_weight|default(null) ? '%' ~ fundamentals.bist100_weight|number_format(2, ',', '.') : '-' }}</span>
-                    </div>
-                    <div class="col-6 col-md-4 mb-3">
-                        <small class="text-secondary fw-bold tracking-widest d-block">DİBE UZAKLIK (52H)</small>
-                        {% set low52 = stock.technical.levels.low52w|default(null) %}
-                        <span class="fs-5 fw-bold font-monospace text-light">{{ low52 and stock.price ? '%' ~ (((stock.price - low52) / low52) * 100)|number_format(1, ',', '.') : 'Yakında' }}</span>
+            <!-- SEKME 4: MALİ DETAYLAR -->
+            <div class="tab-pane fade" id="mali" role="tabpanel" aria-labelledby="mali-tab">
+                <div class="card-custom p-4 shadow-sm border-secondary mb-4" style="background-color: #111827;">
+                    <h4 class="fw-bold text-light mb-3 border-bottom border-secondary pb-2">
+                        <i class="bi bi-bank text-warning me-2"></i>Şirket Mali Detayları
+                    </h4>
+                    <div class="row g-3 text-center">
+                        <div class="col-6 col-md-4 mb-3">
+                            <small class="text-secondary fw-bold tracking-widest d-block">PİYASA DEĞERİ (TL)</small>
+                            <span class="fs-5 fw-bold font-monospace text-light">{{ fundamentals.market_cap|default(null) ? (fundamentals.market_cap / 1000000000)|number_format(2, ',', '.') ~ ' Mr ₺' : '-' }}</span>
+                        </div>
+                        <div class="col-6 col-md-4 mb-3">
+                            <small class="text-secondary fw-bold tracking-widest d-block">PİYASA DEĞERİ (USD)</small>
+                            <span class="fs-5 fw-bold font-monospace text-light">{{ fundamentals.market_cap_usd|default(null) ? (fundamentals.market_cap_usd / 1000000)|number_format(2, ',', '.') ~ ' Mn $' : '-' }}</span>
+                        </div>
+                        <div class="col-6 col-md-4 mb-3">
+                            <small class="text-secondary fw-bold tracking-widest d-block">HİSSE BAŞINA KAR (HBK)</small>
+                            <span class="fs-5 fw-bold font-monospace text-light">{{ fundamentals.eps|default('-') }}</span>
+                        </div>
+                        <div class="col-6 col-md-4 mb-3">
+                            <small class="text-secondary fw-bold tracking-widest d-block">ÖZSERMAYE</small>
+                            <span class="fs-5 fw-bold font-monospace text-light">{{ fundamentals.equity|default(null) ? (fundamentals.equity / 1000000000)|number_format(2, ',', '.') ~ ' Mr ₺' : '-' }}</span>
+                        </div>
+                        <div class="col-6 col-md-4 mb-3">
+                            <small class="text-secondary fw-bold tracking-widest d-block">SERMAYE</small>
+                            <span class="fs-5 fw-bold font-monospace text-light">{{ fundamentals.shares|default(null) ? (fundamentals.shares / 1000000)|number_format(2, ',', '.') ~ ' Mn ₺' : '-' }}</span>
+                        </div>
+                        <div class="col-6 col-md-4 mb-3">
+                            <small class="text-secondary fw-bold tracking-widest d-block">NET KAR (DÖNEM)</small>
+                            <span class="fs-5 fw-bold font-monospace text-light">{{ fundamentals.net_income|default(null) ? (fundamentals.net_income / 1000000000)|number_format(2, ',', '.') ~ ' Mr ₺' : '-' }}</span>
+                        </div>
                     </div>
                 </div>
             </div>
-        </div>
 
-        <!-- SEKME 4: MALİ DETAYLAR -->
-        <div class="tab-pane fade" id="mali" role="tabpanel" aria-labelledby="mali-tab">
-            <div class="card-custom p-4 shadow-sm border-secondary mb-4" style="background-color: #111827;">
-                <h4 class="fw-bold text-light mb-3 border-bottom border-secondary pb-2">
-                    <i class="bi bi-bank text-warning me-2"></i>Şirket Mali Detayları
-                </h4>
-                <div class="row g-3 text-center">
-                    <div class="col-6 col-md-4 mb-3">
-                        <small class="text-secondary fw-bold tracking-widest d-block">PİYASA DEĞERİ (TL)</small>
-                        <span class="fs-5 fw-bold font-monospace text-light">{{ fundamentals.market_cap|default(null) ? (fundamentals.market_cap / 1000000000)|number_format(2, ',', '.') ~ ' Mr ₺' : '-' }}</span>
-                    </div>
-                                        <div class="col-6 col-md-4 mb-3">
-                        <small class="text-secondary fw-bold tracking-widest d-block">PİYASA DEĞERİ (USD)</small>
-                        <span class="fs-5 fw-bold font-monospace text-light">{{ fundamentals.market_cap_usd|default(null) ? (fundamentals.market_cap_usd / 1000000)|number_format(2, ',', '.') ~ ' Mn $' : '-' }}</span>
-                    </div>
-                    <div class="col-6 col-md-4 mb-3">
-                        <small class="text-secondary fw-bold tracking-widest d-block">HİSSE BAŞINA KAR (HBK)</small>
-                        <span class="fs-5 fw-bold font-monospace text-light">{{ fundamentals.eps|default('-') }}</span>
-                    </div>
-                    <div class="col-6 col-md-4 mb-3">
-                        <small class="text-secondary fw-bold tracking-widest d-block">ÖZSERMAYE</small>
-                        <span class="fs-5 fw-bold font-monospace text-light">{{ fundamentals.equity|default(null) ? (fundamentals.equity / 1000000000)|number_format(2, ',', '.') ~ ' Mr ₺' : '-' }}</span>
-                    </div>
-                    <div class="col-6 col-md-4 mb-3">
-                        <small class="text-secondary fw-bold tracking-widest d-block">SERMAYE</small>
-                        <span class="fs-5 fw-bold font-monospace text-light">{{ fundamentals.shares|default(null) ? (fundamentals.shares / 1000000)|number_format(2, ',', '.') ~ ' Mn ₺' : '-' }}</span>
-                    </div>
-                    <div class="col-6 col-md-4 mb-3">
-                        <small class="text-secondary fw-bold tracking-widest d-block">NET KAR (DÖNEM)</small>
-                        <span class="fs-5 fw-bold font-monospace text-light">{{ fundamentals.net_income|default(null) ? (fundamentals.net_income / 1000000000)|number_format(2, ',', '.') ~ ' Mr ₺' : '-' }}</span>
-                    </div>
+            <!-- SEKME 5: HİSSE HABERLERİ -->
+            <div class="tab-pane fade" id="haberler" role="tabpanel" aria-labelledby="haberler-tab">
+                <div class="card-custom p-4 shadow-sm border-secondary mb-4" style="background-color: #111827;">
+                    <h4 class="fw-bold text-light mb-3 border-bottom border-secondary pb-2">
+                        <i class="bi bi-newspaper text-warning me-2"></i>Son Haberler & KAP Bildirimleri
+                    </h4>
+                    {% if newsList is empty %}
+                        <div class="text-center p-5 text-secondary">
+                            <i class="bi bi-inbox display-4 d-block mb-3"></i>
+                            <p class="mb-0">Son 7 günde bildirim yok.</p>
+                        </div>
+                    {% else %}
+                        <ul class="list-group list-group-flush">
+                            {% for news in newsList %}
+                                <li class="list-group-item bg-transparent border-secondary px-0 py-3">
+                                    <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
+                                        <a href="https://www.kap.org.tr/tr/Bildirim/{{ news.kapId|url_encode }}" target="_blank" rel="noopener noreferrer" class="text-light fw-bold text-decoration-none">{{ news.title }}</a>
+                                        <small class="text-secondary font-monospace text-nowrap">{{ news.publishedAt|date('d.m.Y H:i') }}</small>
+                                    </div>
+                                    {% if news.aiSummary %}
+                                        <div class="small text-secondary mt-2">{{ news.aiSummary }}</div>
+                                    {% endif %}
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
                 </div>
             </div>
-        </div>
 
-        <!-- SEKME 5: HİSSE HABERLERİ -->
-        <div class="tab-pane fade" id="haberler" role="tabpanel" aria-labelledby="haberler-tab">
-            <div class="card-custom p-4 shadow-sm border-secondary mb-4" style="background-color: #111827;">
-                <h4 class="fw-bold text-light mb-3 border-bottom border-secondary pb-2">
-                    <i class="bi bi-newspaper text-warning me-2"></i>Son Haberler & KAP Bildirimleri
-                </h4>
-                {% if newsList is empty %}
-                    <div class="text-center p-5 text-secondary">
-                        <i class="bi bi-inbox display-4 d-block mb-3"></i>
-                        <p class="mb-0">Son 7 günde bildirim yok.</p>
-                    </div>
-                {% else %}
-                    <ul class="list-group list-group-flush">
-                        {% for news in newsList %}
-                            <li class="list-group-item bg-transparent border-secondary px-0 py-3">
-                                <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
-                                    <a href="https://www.kap.org.tr/tr/Bildirim/{{ news.kapId|url_encode }}" target="_blank" rel="noopener noreferrer" class="text-light fw-bold text-decoration-none">{{ news.title }}</a>
-                                    <small class="text-secondary font-monospace text-nowrap">{{ news.publishedAt|date('d.m.Y H:i') }}</small>
-                                </div>
-                                {% if news.aiSummary %}
-                                    <div class="small text-secondary mt-2">{{ news.aiSummary }}</div>
-                                {% endif %}
-                            </li>
-                        {% endfor %}
-                    </ul>
-                {% endif %}
-            </div>
         </div>
-
     </div>
-</div>
 
 {% endblock %}
 
 {% block javascripts %}
-{{ parent() }}
-<script>
-    function fetchLiveMarketData() {
-        fetch('/api/market/poll?symbol={{ symbol }}')
-            .then(response => response.json())
-            .then(data => {
-                if(data.status === 'ok') {
-                    const st = data.data;
-                    document.getElementById('lastUpdateText').innerHTML = '<i class="bi bi-arrow-repeat me-1"></i> SON GÜNCELLEME: ' + data.updatedAt;
-                    document.getElementById('priceVal').innerText = parseFloat(st.price).toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
-                    document.getElementById('changeVal').innerText = Math.abs(parseFloat(st.change_percent)).toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    {{ parent() }}
+    <script>
+        function fetchLiveMarketData() {
+            fetch('/api/market/poll?symbol={{ symbol }}')
+                .then(response => response.json())
+                .then(data => {
+                    if(data.status === 'ok') {
+                        const st = data.data;
+                        document.getElementById('lastUpdateText').innerHTML = '<i class="bi bi-arrow-repeat me-1"></i> SON GÜNCELLEME: ' + data.updatedAt;
+                        document.getElementById('priceVal').innerText = parseFloat(st.price).toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+                        document.getElementById('changeVal').innerText = Math.abs(parseFloat(st.change_percent)).toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 
-                    const change = parseFloat(st.change_percent);
-                    const colorClass = change > 0 ? 'text-success' : (change < 0 ? 'text-danger' : 'text-secondary');
-                    const bgClass = change > 0 ? 'bg-green-soft' : (change < 0 ? 'bg-red-soft' : 'bg-dark');
-                    const icon = change > 0 ? '▲' : (change < 0 ? '▼' : '▬');
+                        const change = parseFloat(st.change_percent);
+                        const colorClass = change > 0 ? 'text-success' : (change < 0 ? 'text-danger' : 'text-secondary');
+                        const bgClass = change > 0 ? 'bg-green-soft' : (change < 0 ? 'bg-red-soft' : 'bg-dark');
+                        const icon = change > 0 ? '▲' : (change < 0 ? '▼' : '▬');
 
-                    document.getElementById('livePriceCard').children[0].className = 'p-4 border-bottom border-secondary d-flex flex-column flex-md-row justify-content-between align-items-md-center ' + bgClass;
-                    document.getElementById('changeContainer').className = 'fs-5 fw-bold d-flex justify-content-md-end align-items-center gap-2 mt-1 ' + colorClass;
-                    document.getElementById('changeIcon').innerText = icon;
+                        document.getElementById('livePriceCard').children[0].className = 'p-4 border-bottom border-secondary d-flex flex-column flex-md-row justify-content-between align-items-md-center ' + bgClass;
+                        document.getElementById('changeContainer').className = 'fs-5 fw-bold d-flex justify-content-md-end align-items-center gap-2 mt-1 ' + colorClass;
+                        document.getElementById('changeIcon').innerText = icon;
 
-                    if (st.bam_score !== undefined) {
-                        const scoreBg = st.bam_score >= 70 ? 'text-success' : (st.bam_score >= 50 ? 'text-warning' : 'text-danger');
-                        document.getElementById('bamScoreVal').innerText = st.bam_score + ' / 100';
-                        document.getElementById('bamScoreVal').className = 'fs-4 fw-bold font-monospace ' + scoreBg;
+                        if (st.bam_score !== undefined) {
+                            const scoreBg = st.bam_score >= 70 ? 'text-success' : (st.bam_score >= 50 ? 'text-warning' : 'text-danger');
+                            document.getElementById('bamScoreVal').innerText = st.bam_score + ' / 100';
+                            document.getElementById('bamScoreVal').className = 'fs-4 fw-bold font-monospace ' + scoreBg;
+                        }
+
+                        if (st.macd_hist !== null) {
+                            const macdText = st.macd_hist > 0 ? 'AL' : 'SAT';
+                            const macdColor = st.macd_hist > 0 ? 'text-success' : 'text-danger';
+                            document.getElementById('macdVal').innerText = macdText;
+                            document.getElementById('macdVal').className = 'fs-4 fw-bold font-monospace ' + macdColor;
+                        }
+
+                        if (st.rsi !== null) {
+                            const rsi = parseFloat(st.rsi);
+                            const rsiColor = rsi > 70 ? 'text-danger' : (rsi < 30 ? 'text-success' : 'text-warning');
+                            document.getElementById('rsiVal').innerText = rsi.toLocaleString('tr-TR', {minimumFractionDigits: 1, maximumFractionDigits: 1});
+                            document.getElementById('rsiVal').className = 'fs-4 fw-bold font-monospace ' + rsiColor;
+                        }
+
+                        const rsiT = document.getElementById('rsiValTeknik');
+                        if (rsiT && st.rsi !== null) {
+                            const r = parseFloat(st.rsi);
+                            rsiT.innerText = r.toLocaleString('tr-TR', {minimumFractionDigits: 1, maximumFractionDigits: 1});
+                            rsiT.className = 'fs-4 fw-bold font-monospace ' + (r >= 70 ? 'text-danger' : (r <= 30 ? 'text-success' : 'text-warning'));
+                        }
+                        const macdT = document.getElementById('macdValTeknik');
+                        if (macdT && st.macd_hist !== null) {
+                            const m = parseFloat(st.macd_hist);
+                            macdT.innerText = m.toLocaleString('tr-TR', {minimumFractionDigits: 3, maximumFractionDigits: 3});
+                            macdT.className = 'fs-4 fw-bold font-monospace ' + (m > 0 ? 'text-success' : (m < 0 ? 'text-danger' : 'text-secondary'));
+                        }
                     }
-
-                    if (st.macd_hist !== null) {
-                        const macdText = st.macd_hist > 0 ? 'AL' : 'SAT';
-                        const macdColor = st.macd_hist > 0 ? 'text-success' : 'text-danger';
-                        document.getElementById('macdVal').innerText = macdText;
-                        document.getElementById('macdVal').className = 'fs-4 fw-bold font-monospace ' + macdColor;
-                    }
-
-                    if (st.rsi !== null) {
-                        const rsi = parseFloat(st.rsi);
-                        const rsiColor = rsi > 70 ? 'text-danger' : (rsi < 30 ? 'text-success' : 'text-warning');
-                        document.getElementById('rsiVal').innerText = rsi.toLocaleString('tr-TR', {minimumFractionDigits: 1, maximumFractionDigits: 1});
-                        document.getElementById('rsiVal').className = 'fs-4 fw-bold font-monospace ' + rsiColor;
-                    }
-
-                    const rsiT = document.getElementById('rsiValTeknik');
-                    if (rsiT && st.rsi !== null) {
-                        const r = parseFloat(st.rsi);
-                        rsiT.innerText = r.toLocaleString('tr-TR', {minimumFractionDigits: 1, maximumFractionDigits: 1});
-                        rsiT.className = 'fs-4 fw-bold font-monospace ' + (r >= 70 ? 'text-danger' : (r <= 30 ? 'text-success' : 'text-warning'));
-                    }
-                    const macdT = document.getElementById('macdValTeknik');
-                    if (macdT && st.macd_hist !== null) {
-                        const m = parseFloat(st.macd_hist);
-                        macdT.innerText = m.toLocaleString('tr-TR', {minimumFractionDigits: 3, maximumFractionDigits: 3});
-                        macdT.className = 'fs-4 fw-bold font-monospace ' + (m > 0 ? 'text-success' : (m < 0 ? 'text-danger' : 'text-secondary'));
-                    }
-                }
-            });
-    }
-    setInterval(fetchLiveMarketData, 20000);
-</script>
-
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script>
-    const fullLabels = {{ chartLabels|json_encode|raw }};
-    const fullData = {{ chartData|json_encode|raw }};
-    
-    const ctx = document.getElementById('priceChart').getContext('2d');
-    window.priceChart = new Chart(ctx, {
-        type: 'line',
-        data: {
-            labels: fullLabels.slice(-120),
-            datasets: [{
-                label: 'Kapanış Fiyatı',
-                data: fullData.slice(-120),
-                borderColor: '#10b981',
-                backgroundColor: 'rgba(16, 185, 129, 0.1)',
-                borderWidth: 2,
-                pointRadius: 0,
-                pointHoverRadius: 5,
-                fill: true,
-                tension: 0.1
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
-            scales: {
-                x: { grid: { color: 'rgba(255, 255, 255, 0.05)' }, ticks: { color: '#9ca3af', maxTicksLimit: 10 } },
-                y: { grid: { color: 'rgba(255, 255, 255, 0.05)' }, ticks: { color: '#9ca3af' }, position: 'right' }
-            },
-            interaction: { mode: 'index', intersect: false }
+                });
         }
-    });
+        setInterval(fetchLiveMarketData, 20000);
+    </script>
 
-    function updateChartRange(range) {
-        document.querySelectorAll('.tf-btn').forEach(btn => btn.classList.remove('active'));
-        document.querySelector(`.tf-btn[data-range="${range}"]`).classList.add('active');
-        
-        let sliceCount = fullData.length;
-        if (range === '1mo') sliceCount = 22;
-        if (range === '6mo') sliceCount = 120;
-        if (range === '1y') sliceCount = 252;
-        if (range === '3y') sliceCount = 756;
-        if (range === 'max') sliceCount = fullData.length;
-        
-                const newLabels = fullLabels.slice(-Math.min(sliceCount, fullLabels.length));
-        const newData = fullData.slice(-Math.min(sliceCount, fullData.length));
-        
-        window.priceChart.data.labels = newLabels;
-        window.priceChart.data.datasets[0].data = newData;
-        window.priceChart.update();
-    }
-</script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        const fullLabels = {{ chartLabels|json_encode|raw }};
+        const fullData = {{ chartData|json_encode|raw }};
+
+        const ctx = document.getElementById('priceChart').getContext('2d');
+        window.priceChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: fullLabels.slice(-120),
+                datasets: [{
+                    label: 'Kapanış Fiyatı',
+                    data: fullData.slice(-120),
+                    borderColor: '#10b981',
+                    backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                    borderWidth: 2,
+                    pointRadius: 0,
+                    pointHoverRadius: 5,
+                    fill: true,
+                    tension: 0.1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { grid: { color: 'rgba(255, 255, 255, 0.05)' }, ticks: { color: '#9ca3af', maxTicksLimit: 10 } },
+                    y: { grid: { color: 'rgba(255, 255, 255, 0.05)' }, ticks: { color: '#9ca3af' }, position: 'right' }
+                },
+                interaction: { mode: 'index', intersect: false }
+            }
+        });
+
+        function updateChartRange(range) {
+            document.querySelectorAll('.tf-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelector(`.tf-btn[data-range="${range}"]`).classList.add('active');
+
+            let sliceCount = fullData.length;
+            if (range === '1mo') sliceCount = 22;
+            if (range === '6mo') sliceCount = 120;
+            if (range === '1y') sliceCount = 252;
+            if (range === '3y') sliceCount = 756;
+            if (range === 'max') sliceCount = fullData.length;
+
+            const newLabels = fullLabels.slice(-Math.min(sliceCount, fullLabels.length));
+            const newData = fullData.slice(-Math.min(sliceCount, fullData.length));
+
+            window.priceChart.data.labels = newLabels;
+            window.priceChart.data.datasets[0].data = newData;
+            window.priceChart.update();
+        }
+    </script>
 {% endblock %}
