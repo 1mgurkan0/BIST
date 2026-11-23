@@ -76,7 +76,7 @@ class LoginFormAuthenticator extends AbstractLoginFormAuthenticator
             return new RedirectResponse($targetPath);
         }
 
-        return new RedirectResponse($this->router->generate('market'));
+        return new RedirectResponse($this->router->generate('app-home'));
     }
 
     public function onAuthenticationFailure(Request $request, AuthenticationException $exception): Response

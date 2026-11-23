@@ -33,7 +33,7 @@ class ResetPasswordController extends AbstractController
         RateLimiterFactoryInterface $forgotPasswordLimiter,
     ): Response {
         if ($this->getUser()) {
-            return $this->redirectToRoute('market');
+            return $this->redirectToRoute('app-home');
         }
 
         $form = $this->createForm(ResetPasswordRequestFormType::class);
@@ -91,7 +91,7 @@ class ResetPasswordController extends AbstractController
         RateLimiterFactoryInterface $resetPasswordLimiter,
     ): Response {
         if ($this->getUser()) {
-            return $this->redirectToRoute('market');
+            return $this->redirectToRoute('app-home');
         }
 
         $email = $request->getSession()->get('reset_password_email');
