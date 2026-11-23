@@ -119,6 +119,9 @@ class MarketFetchBulkCommand extends Command
                 }
                 
                 $technicalData = $this->technicalAnalysis->analyze($bars);
+                if (isset($data['volume'], $data['avg_vol_10d']) && $data['avg_vol_10d'] > 0) {
+                    $technicalData['volumeRatio20'] = round($data['volume'] / $data['avg_vol_10d'], 2);
+                }
                 $technicalData['xu100'] = $xu100Technical;
                 
                 $history = $historyMap[$symbol] ?? ['bars' => [], 'status' => 'stale'];
@@ -129,11 +132,13 @@ class MarketFetchBulkCommand extends Command
                     'price' => $data['price'],
                     'change_percent' => $data['change'],
                     'previous_close' => $previousClose,
+                    'volume_ratio' => (isset($data['volume'], $data['avg_vol_10d']) && $data['avg_vol_10d'] > 0) ? round($data['volume'] / $data['avg_vol_10d'], 2) : null,
                     'rsi' => $technicalData['rsi14'] ?? null,
                     'macd_signal' => $technicalData['macd']['signal'] ?? null,
                     'macd_hist' => $technicalData['macd']['histogram'] ?? null,
                     'sma50' => $technicalData['sma50'] ?? null,
                     'sma200' => $technicalData['sma200'] ?? null,
+                    'technical' => $technicalData,
                     'bam_score' => $bamScoreData['score'] ?? 0,
                     'ai_log' => $aiLogs[$symbol] ?? null,
                     'updated_at' => time(),

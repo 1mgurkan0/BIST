@@ -24,6 +24,24 @@ class MarketController extends AbstractController
         }
         return $this->redirectToRoute('app_stock_detail', ['symbol' => $symbol]);
     }
+    private const BIST30 = [
+        'AKBNK','ALARK','ARCLK','ASELS','ASTOR','BIMAS','EKGYO','ENKAI','EREGL','FROTO',
+        'GARAN','GUBRF','HEKTS','ISCTR','KCHOL','KONTR','KOZAL','KRDMD','ODAS','OYAKC',
+        'PETKM','PGSUS','SAHOL','SASA','SISE','TCELL','THYAO','TOASO','TUPRS','YKBNK',
+    ];
+
+    private const BIST50_EXTRA = [
+        'AGHOL','AHGAZ','BERA','BRSAN','CANTE','CCOLA','CIMSA','CWENE','DOAS','DOHOL',
+        'ENJSA','EUREN','GESAN','HALKB','ISMEN','KOZAA','MGROS','SMRTG','SOKM','TAVHL',
+    ];
+
+    private const BIST100_EXTRA = [
+        'AEFES','AKSA','AKSEN','ALTNY','ANSGR','BRYAT','BTCIM','BUCIM','CLEBI','CVKMD',
+        'ECILC','EGEEN','ENERY','GENIL','GSRAY','IPEKE','KCAER','KMPUR','KORDS','MAVI',
+        'MIATK','MPARK','OTKAR','PASEU','QUAGR','RALYH','SELEC','SKBNK','TABGD','TKFEN',
+        'TMSN','TRALT','TRMET','TSKB','TTKOM','TTRAK','TURSG','ULKER','VAKBN','VESBE',
+        'VESTL','YEOTK','ZOREN','EUPWR','REEDR','DAPGM','ARDYZ','KTLEV','LMKDC','AGROT',
+    ];
 
     #[Route('/', name: 'app-home', methods: ['GET'])]
     public function index(MarketCacheService $cacheService): Response
@@ -33,31 +51,42 @@ class MarketController extends AbstractController
         $lastUpdate = $cache['updatedAt'] ?? 0;
 
         ksort($marketStocks);
-        $bist30 = explode(',', 'AKBNK,ALARK,ARCLK,ASELS,ASTOR,BIMAS,EKGYO,ENKAI,EREGL,FROTO,GARAN,GUBRF,HEKTS,ISCTR,KCHOL,KONTR,KOZAL,KRDMD,ODAS,OYAKC,PETKM,PGSUS,SAHOL,SASA,SISE,TCELL,THYAO,TOASO,TUPRS,YKBNK');
-        $bist50 = explode(',', 'AGHOL,AHGAZ,AKBNK,ALARK,ARCLK,ASELS,ASTOR,BERA,BIMAS,BRSAN,CANTE,CCOLA,CIMSA,CWENE,DOAS,DOHOL,EKGYO,ENJSA,ENKAI,EREGL,EUREN,FROTO,GARAN,GESAN,GUBRF,HALKB,HEKTS,ISCTR,ISMEN,KCHOL,KONTR,KOZAA,KOZAL,KRDMD,MGROS,ODAS,OYAKC,PETKM,PGSUS,SAHOL,SASA,SISE,SMRTG,SOKM,TAVHL,TCELL,THYAO,TOASO,TUPRS,YKBNK');
-        
-        $categorizedStocks = [
-            'bist30' => [], 'bist50' => [], 'bist100' => [], 'all' => array_values($marketStocks),
+
+        $bist30Map       = array_flip(self::BIST30);
+        $bist50ExtraMap  = array_flip(self::BIST50_EXTRA);
+        $bist100ExtraMap = array_flip(self::BIST100_EXTRA);
+
+        $categorized = [
+            'bist30'  => [],
+            'bist50'  => [],
+            'bist100' => [],
+            'extra'   => [], // BIST 100 disinda kalanlar
+            'all'     => array_values($marketStocks),
         ];
-        
+
         foreach ($marketStocks as $sym => $st) {
-            if (in_array($sym, $bist30)) {
-                $categorizedStocks['bist30'][] = $st; $categorizedStocks['bist100'][] = $st;
-            } elseif (in_array($sym, $bist50)) {
-                $categorizedStocks['bist50'][] = $st; $categorizedStocks['bist100'][] = $st;
+            if (isset($bist30Map[$sym])) {
+                $categorized['bist30'][]  = $st;
+                $categorized['bist50'][]  = $st;
+                $categorized['bist100'][] = $st;
+            } elseif (isset($bist50ExtraMap[$sym])) {
+                $categorized['bist50'][]  = $st;
+                $categorized['bist100'][] = $st;
+            } elseif (isset($bist100ExtraMap[$sym])) {
+                $categorized['bist100'][] = $st;
             } else {
-                $categorizedStocks['bist100'][] = $st;
+                $categorized['extra'][]   = $st;
             }
         }
 
         return $this->render('market/index.html.twig', [
-            'marketStocks' => $categorizedStocks,
-            'lastUpdate' => $lastUpdate > 0 ? date('H:i:s', $lastUpdate) : '-',
+            'marketStocks' => $categorized,
+            'lastUpdate'   => $lastUpdate > 0 ? date('H:i:s', $lastUpdate) : '-',
         ]);
     }
 
     #[Route('/hisse/{symbol}', name: 'app_stock_detail', requirements: ['symbol' => '[A-Za-z0-9]{2,20}'], methods: ['GET'])]
-    public function detail(string $symbol, MarketCacheService $cacheService, KapNewsRepository $kapNewsRepository): Response
+    public function detail(string $symbol, MarketCacheService $cacheService, KapNewsRepository $kapNewsRepository, \App\Service\YahooHistoryService $yahoo): Response
     {
         $symbol = strtoupper(trim($symbol));
         $cache = $cacheService->read();
@@ -72,14 +101,52 @@ class MarketController extends AbstractController
         $stockData = $marketStocks[$symbol];
         $newsList = $kapNewsRepository->findRecentForSymbol($symbol, new \DateTimeImmutable('-7 days'), 10);
         $symbolUpdatedAt = $stockData['updated_at'] ?? $lastUpdate;
-        $fundamentals = $cacheService->readFrom('fundamentals_cache.json')['data'][$symbol] ?? [];
+                $allFundamentals = $cacheService->readFrom('fundamentals_cache.json')['data'] ?? [];
+        $fundamentals = $allFundamentals[$symbol] ?? [];
         
+        $totalMarketCap = 0;
+        foreach ($allFundamentals as $f) {
+            if (isset($f['market_cap'])) {
+                $totalMarketCap += (float)$f['market_cap'];
+            }
+        }
+        $bist100_weight = null;
+        if ($totalMarketCap > 0 && isset($fundamentals['market_cap'])) {
+            $bist100_weight = ($fundamentals['market_cap'] / $totalMarketCap) * 100;
+        }
+        $fundamentals['bist100_weight'] = $bist100_weight;
+
+        // Fetch USDTRY for Market Cap USD
+        $usdTryData = $yahoo->fetch('USDTRY=X');
+        $usdTryBars = $usdTryData['bars'] ?? [];
+        $usdTryPrice = null;
+        if (!empty($usdTryBars)) {
+            $usdTryPrice = (float) $usdTryBars[count($usdTryBars) - 1]['close'];
+        }
+        $fundamentals['market_cap_usd'] = null;
+        if ($usdTryPrice > 0 && isset($fundamentals['market_cap'])) {
+            $fundamentals['market_cap_usd'] = $fundamentals['market_cap'] / $usdTryPrice;
+        }
+        
+        $historyData = $yahoo->fetch($symbol);
+        $bars = $historyData['bars'] ?? [];
+        $chartLabels = [];
+        $chartData = [];
+        $slice = array_slice($bars, -120); // roughly 6 months
+        foreach ($slice as $bar) {
+            if (is_numeric($bar['close'] ?? null)) {
+                $chartLabels[] = date('d M', strtotime($bar['date']));
+                $chartData[] = (float) $bar['close'];
+            }
+        }
         return $this->render('market/hisse_detay.html.twig', [
             'stock' => $stockData,
             'symbol' => $symbol,
             'newsList' => $newsList,
             'lastUpdate' => $symbolUpdatedAt > 0 ? date('d.m.Y H:i:s', $symbolUpdatedAt) : '-',
             'fundamentals' => $fundamentals,
+            'chartLabels' => $chartLabels,
+            'chartData' => $chartData,
         ]);
     }
 

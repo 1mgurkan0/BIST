@@ -33,15 +33,7 @@
             </div>
         </div>
 
-        <form action="{{ path('app_stock_search') }}" method="get" class="d-flex flex-column flex-md-row gap-2 m-0">
-            <div class="input-group">
-                <span class="input-group-text bg-transparent border-secondary text-secondary">
-                    <i class="bi bi-search"></i>
-                </span>
-                <input type="text" name="q" class="form-control form-control-lg bg-dark border-secondary text-light shadow-none" placeholder="Sembol (THYAO vb.)" required>
-            </div>
-            <button type="submit" class="btn btn-warning px-4 fw-bold">Analiz Et</button>
-        </form>
+        
     </section>
 
     <!-- YERLİ HTML BORSA TABLOLARI -->
@@ -85,18 +77,18 @@
                 {% if stocks is empty %}
                     <div class="text-center p-5 text-secondary">Veri bulunamadı. Lütfen arka planda sistemin çalışmasını bekleyin.</div>
                 {% else %}
-                    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+                    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
                         {% set chunk_size = (stocks|length / 3)|round(0, 'ceil') %}
                         {% for column_stocks in stocks|batch(chunk_size) %}
                             <div class="col">
-                                <div class="table-responsive rounded-4 shadow-lg border border-secondary" style="background-color: #111827;">
+                                <div class="rounded-4 shadow-lg border border-secondary overflow-hidden" style="background-color: #111827;">
                                     <table class="table table-dark table-hover mb-0 align-middle table-borderless">
                                         <thead class="table-secondary text-dark border-bottom border-dark">
                                             <tr>
-                                                <th class="py-3 px-3">Menkul</th>
-                                                <th class="py-3 px-3 text-end">Fiyat</th>
-                                                <th class="py-3 px-3 text-end">%</th>
-                                                <th class="py-3 px-3 text-end">Zaman</th>
+                                                <th class="py-2 px-2 fs-7">Menkul</th>
+                                                <th class="py-2 px-2 fs-7 text-end">Fiyat</th>
+                                                <th class="py-2 px-2 fs-7 text-end">%</th>
+                                                <th class="py-2 px-2 fs-7 text-end">Zaman</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -107,16 +99,16 @@
                                                 {% set ikon = degisim > 0 ? '▲' : (degisim < 0 ? '▼' : '▬') %}
                                                 
                                                 <tr class="border-bottom border-secondary border-opacity-25" style="cursor: pointer;" onclick="window.location='{{ path('app_stock_detail', {'symbol': st.symbol}) }}'">
-                                                    <td class="py-2 px-3 fw-bold text-light">
+                                                    <td class="py-1 px-2 fs-7 fw-bold text-light">
                                                         {{ st.symbol }}
                                                     </td>
-                                                    <td class="py-2 px-3 text-end fw-bold font-monospace {{ text_renk }}">
+                                                    <td class="py-1 px-2 fs-7 text-end fw-bold font-monospace {{ text_renk }}">
                                                         {{ st.price|number_format(2, ',', '.') }}
                                                     </td>
-                                                    <td class="py-2 px-3 text-end fw-bold {{ text_renk }}">
+                                                    <td class="py-1 px-2 fs-7 text-end fw-bold {{ text_renk }}">
                                                         <span class="small me-1">{{ ikon }}</span>{{ yuzde|abs|number_format(2, ',', '.') }}
                                                     </td>
-                                                    <td class="py-2 px-3 text-end text-secondary small font-monospace">
+                                                    <td class="py-1 px-2 fs-7 text-end text-secondary small font-monospace">
                                                         {{ st.updated_at|date('H:i:s') }}
                                                     </td>
                                                 </tr>

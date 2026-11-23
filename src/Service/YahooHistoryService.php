@@ -182,7 +182,8 @@ class YahooHistoryService
         }
 
         try {
-            $response = $this->client->request('GET', sprintf(self::HISTORY_URL, rawurlencode($symbol . '.IS')), [
+            $yahooSymbol = $symbol === 'USDTRY=X' ? $symbol : $symbol . '.IS';
+            $response = $this->client->request('GET', sprintf(self::HISTORY_URL, rawurlencode($yahooSymbol)), [
                 'headers' => [
                     'Accept' => 'application/json, text/plain, */*',
                     'Accept-Language' => 'tr-TR,tr;q=0.9,en;q=0.8',
@@ -257,9 +258,9 @@ class YahooHistoryService
 
             $bars[] = [
                 'date' => (new \DateTimeImmutable('@' . (int) $timestamp))->setTimezone($timezone)->format('Y-m-d'),
-                'open' => $this->nullableFloat($quote['open'][$index] ?? null),
-                'high' => $this->nullableFloat($quote['high'][$index] ?? null),
-                'low' => $this->nullableFloat($quote['low'][$index] ?? null),
+                'open' => $this->nullableFloat($quote['open'][$index] ?? null) ?? (float) $close,
+                'high' => $this->nullableFloat($quote['high'][$index] ?? null) ?? (float) $close,
+                'low' => $this->nullableFloat($quote['low'][$index] ?? null) ?? (float) $close,
                 'close' => (float) $close,
                 'volume' => is_numeric($quote['volume'][$index] ?? null) ? (int) $quote['volume'][$index] : null,
             ];
@@ -351,6 +352,10 @@ class YahooHistoryService
     {
         $symbol = strtoupper(trim($symbol));
         $symbol = str_ends_with($symbol, '.IS') ? substr($symbol, 0, -3) : $symbol;
+
+        if ($symbol === 'USDTRY=X') {
+            return $symbol;
+        }
 
         if (!preg_match('/^[A-Z0-9]{2,20}$/', $symbol)) {
             throw new \InvalidArgumentException('Gecersiz BIST sembolu.');
