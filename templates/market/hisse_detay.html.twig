@@ -47,28 +47,87 @@
                     <div>
                         <h1 class="display-3 fw-bolder text-light mb-1">{{ stock.symbol }}</h1>
                         <div class="text-secondary small font-monospace" id="lastUpdateText">
-                            <i class="bi bi-arrow-repeat me-1"></i> SON GÜNCELLEME: {{ stock.updated_at|date('d.m.Y H:i:s') }}
+                            <i class="bi bi-arrow-repeat me-1"></i> SON GÜNCELLEME: {{ lastUpdate }}
                         </div>
                     </div>
                     <div class="text-md-end mt-3 mt-md-0">
-                        <div class="d-flex align-items-baseline gap-2 justify-content-md-end">
-                            <span class="display-4 fw-bolder text-light font-monospace">
-                                <span id="priceVal">{{ stock.price|number_format(2, ',', '.') }}</span>
-                                <span class="fs-4 text-secondary">Tümü</button>
-                                <button type="button" class="btn btn-outline-secondary btn-sm tf-btn disabled text-muted" data-range="1wk" title="Yakında">1H</button>
-                                <button type="button" class="btn btn-outline-secondary btn-sm tf-btn" data-range="1mo" onclick="updateChartRange('1mo')">1A</button>
-                                <button type="button" class="btn btn-outline-secondary btn-sm tf-btn active" data-range="6mo" onclick="updateChartRange('6mo')">6A</button>
-                                <button type="button" class="btn btn-outline-secondary btn-sm tf-btn" data-range="1y" onclick="updateChartRange('1y')">1Y</button>
-                                <button type="button" class="btn btn-outline-secondary btn-sm tf-btn" data-range="3y" onclick="updateChartRange('3y')">3Y</button>
-                                <button type="button" class="btn btn-outline-secondary btn-sm tf-btn" data-range="max" onclick="updateChartRange('max')">Tümü</button>
-                            </div>
+                        <div class="display-5 font-monospace fw-bold text-white">
+                            <span id="priceVal">{{ stock.price|number_format(2, ',', '.') }}</span>
+                            <span class="fs-4 text-secondary">TL</span>
                         </div>
-                        <div style="height: 400px; width: 100%; padding: 20px;">
-                            <canvas id="priceChart"></canvas>
+                        <div class="fs-5 fw-bold {{ text_renk }} d-flex justify-content-md-end align-items-center gap-2 mt-1" id="changeContainer">
+                            <span id="changeIcon">{{ ikon }}</span>
+                            <span class="badge bg-dark text-light border border-secondary rounded-pill px-3 py-2">
+                                %<span id="changeVal">{{ stock.change_percent|abs|number_format(2, ',', '.') }}</span>
+                            </span>
                         </div>
                     </div>
                 </div>
+
+                <div class="row g-0 border-bottom border-secondary" style="background-color: #1e293b;">
+                    <div class="col-6 col-md-3 p-3 text-center border-end border-bottom border-md-bottom-0 border-secondary">
+                        <small class="text-secondary fw-bold tracking-widest d-block mb-1">BAM SKORU</small>
+                        {% set score_bg = stock.bam_score >= 70 ? 'text-success' : (stock.bam_score >= 50 ? 'text-warning' : 'text-danger') %}
+                        <span class="fs-4 fw-bold font-monospace {{ score_bg }}" id="bamScoreVal">{{ stock.bam_score }} / 100</span>
+                    </div>
+                    <div class="col-6 col-md-3 p-3 text-center border-end-md border-bottom border-md-bottom-0 border-secondary">
+                        <small class="text-secondary fw-bold tracking-widest d-block mb-1">RSI (14)</small>
+                        {% set rsi_renk = stock.rsi is not null ? (stock.rsi > 70 ? 'text-danger' : (stock.rsi < 30 ? 'text-success' : 'text-warning')) : 'text-secondary' %}
+                        <span class="fs-4 fw-bold font-monospace {{ rsi_renk }}" id="rsiVal">{{ stock.rsi ? stock.rsi|number_format(1, ',', '.') : '-' }}</span>
+                    </div>
+                    <div class="col-6 col-md-3 p-3 text-center border-end border-secondary">
+                        <small class="text-secondary fw-bold tracking-widest d-block mb-1">MACD</small>
+                        {% set macd_text = stock.macd_hist is not null ? (stock.macd_hist > 0 ? 'AL' : 'SAT') : '-' %}
+                        {% set macd_col = stock.macd_hist is not null ? (stock.macd_hist > 0 ? 'text-success' : 'text-danger') : 'text-secondary' %}
+                        <span class="fs-4 fw-bold font-monospace {{ macd_col }}" id="macdVal">{{ macd_text }}</span>
+                    </div>
+                    <div class="col-6 col-md-3 p-3 text-center border-secondary">
+                        <small class="text-secondary fw-bold tracking-widest d-block mb-1">ÖNC. KAPANIŞ</small>
+                        <span class="fs-4 fw-bold font-monospace text-light">{{ stock.previous_close|number_format(2, ',', '.') }}</span>
+                    </div>
+                </div>
             </div>
+
+            <!-- FİYAT GRAFİĞİ -->
+            <div class="card-custom p-0 rounded-4 overflow-hidden border-secondary shadow-lg mb-4" style="background-color: #111827;">
+                <div class="p-3 border-bottom border-secondary bg-dark d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <h5 class="fw-bold text-light mb-0">
+                        <i class="bi bi-graph-up text-warning me-2"></i>Fiyat Grafiği
+                    </h5>
+                    <div class="btn-group btn-group-sm" role="group">
+                        <button type="button" class="btn btn-outline-secondary btn-sm tf-btn disabled text-muted" data-range="1wk" title="Yakında">1H</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm tf-btn" data-range="1mo" onclick="updateChartRange('1mo')">1A</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm tf-btn active" data-range="6mo" onclick="updateChartRange('6mo')">6A</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm tf-btn" data-range="1y" onclick="updateChartRange('1y')">1Y</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm tf-btn" data-range="3y" onclick="updateChartRange('3y')">3Y</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm tf-btn" data-range="max" onclick="updateChartRange('max')">Tümü</button>
+                    </div>
+                </div>
+                <div style="height: 400px; width: 100%; padding: 20px;">
+                    <canvas id="priceChart"></canvas>
+                </div>
+            </div>
+
+            {% if stock.ai_log %}
+            <div class="card-custom p-4 shadow-sm border-secondary mb-4" style="background-color: #111827;">
+                <h5 class="fw-bold text-light mb-3 border-bottom border-secondary pb-2">
+                    <i class="bi bi-robot text-warning me-2"></i>BAM AI Yorumu
+                </h5>
+                <div class="mb-3">
+                    <span class="badge bg-dark border border-secondary text-light fs-6 px-3 py-2">{{ stock.ai_log.status|capitalize }}</span>
+                    <div class="small text-secondary mt-2">
+                        <i class="bi bi-clock"></i> AI Üretim: {{ stock.ai_log.scanDate|date('d.m.Y H:i') }}
+                    </div>
+                </div>
+                {% if stock.ai_log.reasons %}
+                    <ul class="list-unstyled mb-0 lh-lg">
+                        {% for reason in stock.ai_log.reasons %}
+                            <li class="mb-2 text-light small"><i class="bi bi-check2-circle text-success me-2"></i>{{ reason }}</li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+            </div>
+            {% endif %}
         </div>
 
         <!-- SEKME 2: TEKNİK ANALİZ -->
