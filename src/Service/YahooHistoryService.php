@@ -25,6 +25,8 @@ class YahooHistoryService
     ) {}
 
     /**
+     * Toplu geçmiş: hisse başına chart endpoint'i (spark yalnızca kapanış döndürdüğü için bırakıldı).
+     *
      * @param string[] $symbols
      * @return array<string, array<string, mixed>>
      */
@@ -61,7 +63,7 @@ class YahooHistoryService
             return $results;
         }
 
-        $lock = $this->lockFactory->createLock('yahoo_history_batch', 60.0, false);
+        $lock = $this->lockFactory->createLock('yahoo_history_batch', 120.0, false);
         if (!$lock->acquire()) {
             foreach ($missing as $symbol) {
                 $results[$symbol] = $this->fallback($symbol, 'locked', null);
@@ -71,86 +73,85 @@ class YahooHistoryService
         }
 
         try {
-            foreach (array_chunk($missing, self::MAX_BATCH_SIZE) as $chunkIndex => $chunk) {
-                if ($chunkIndex > 0) {
-                    usleep(750_000);
-                }
-
-                $urlSymbols = array_map(static fn(string $symbol): string => $symbol . '.IS', $chunk);
-                $response = $this->client->request('GET', sprintf(
-                    self::BATCH_HISTORY_URL,
-                    rawurlencode(implode(',', $urlSymbols))
-                ), [
-                    'headers' => [
-                        'User-Agent' => 'Mozilla/5.0',
-                        'Accept' => 'application/json',
-                    ],
-                    'timeout' => 30,
-                ]);
-
-                $httpStatus = $response->getStatusCode();
-                if ($httpStatus === 429) {
-                    $this->blockGlobally();
-                    foreach ($chunk as $symbol) {
-                        $results[$symbol] = $this->fallback($symbol, 'rate_limited', 429);
-                    }
+            foreach ($missing as $index => $symbol) {
+                if ($this->isGloballyBlocked()) {
+                    $results[$symbol] = $this->fallback($symbol, 'rate_limited', 429);
                     continue;
                 }
 
-                if ($httpStatus !== 200) {
-                    foreach ($chunk as $symbol) {
-                        $results[$symbol] = $this->fallback($symbol, 'http_error', $httpStatus);
-                    }
-                    continue;
+                if ($index > 0) {
+                    usleep(250_000);
                 }
 
-                $payload = $response->toArray(false);
-                $entries = is_array($payload['spark']['result'] ?? null) ? $payload['spark']['result'] : [];
-                foreach ($entries as $entry) {
-                    if (!is_array($entry) || !is_string($entry['symbol'] ?? null)) {
-                        continue;
-                    }
-
-                    try {
-                        $symbol = $this->normalizeSymbol($entry['symbol']);
-                    } catch (\InvalidArgumentException) {
-                        continue;
-                    }
-
-                    if (!in_array($symbol, $chunk, true)) {
-                        continue;
-                    }
-
-                    $chart = $entry['response'][0] ?? null;
-                    $bars = is_array($chart) ? $this->extractBars($chart) : [];
-                    if (count($bars) < 20) {
-                        $results[$symbol] = $this->fallback($symbol, 'insufficient_history', null);
-                        continue;
-                    }
-
-                    $data = [
-                        'fetchedAt' => (new \DateTimeImmutable())->format(\DateTimeInterface::ATOM),
-                        'bars' => $bars,
-                    ];
-                    $this->writeCache($this->cacheKey($symbol), $data, self::CACHE_TTL);
-                    $this->writeCache($this->lastSuccessKey($symbol), $data, self::LAST_SUCCESS_TTL);
-                    $results[$symbol] = $this->result($symbol, $data, 'ok', 'api_batch');
+                try {
+                    $lock->refresh();
+                } catch (\Throwable) {
+                    // refresh desteklenmiyorsa devam et
                 }
 
-                foreach ($chunk as $symbol) {
-                    $results[$symbol] ??= $this->fallback($symbol, 'empty_response', null);
-                }
-            }
-        } catch (\Throwable $e) {
-            $this->logger->warning('Yahoo batch history request failed.', ['error' => $e->getMessage()]);
-            foreach ($missing as $symbol) {
-                $results[$symbol] ??= $this->fallback($symbol, 'request_error', null);
+                $results[$symbol] = $this->requestChart($symbol);
             }
         } finally {
             $lock->release();
         }
 
         return $results;
+    }
+
+    /**
+     * Tek hisse için chart endpoint'i (open/high/low/close/volume). Kilit ve cache okuması çağıran tarafta.
+     *
+     * @return array<string, mixed>
+     */
+    private function requestChart(string $symbol): array
+    {
+        try {
+            $yahooSymbol = $symbol === 'USDTRY=X' ? $symbol : $symbol . '.IS';
+            $response = $this->client->request('GET', sprintf(self::HISTORY_URL, rawurlencode($yahooSymbol)), [
+                'headers' => [
+                    'Accept' => 'application/json, text/plain, */*',
+                    'Accept-Language' => 'tr-TR,tr;q=0.9,en;q=0.8',
+                    'Referer' => 'https://finance.yahoo.com/',
+                    'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36',
+                ],
+                'timeout' => 15,
+            ]);
+
+            $httpStatus = $response->getStatusCode();
+            if ($httpStatus === 429) {
+                $this->blockGlobally();
+                return $this->fallback($symbol, 'rate_limited', 429);
+            }
+            if ($httpStatus !== 200) {
+                return $this->fallback($symbol, 'http_error', $httpStatus);
+            }
+
+            $chart = $response->toArray(false)['chart']['result'][0] ?? null;
+            if (!is_array($chart)) {
+                return $this->fallback($symbol, 'empty_response', null);
+            }
+
+            $bars = $this->extractBars($chart);
+            if (count($bars) < 20) {
+                return $this->fallback($symbol, 'insufficient_history', null);
+            }
+
+            $data = [
+                'fetchedAt' => (new \DateTimeImmutable())->format(\DateTimeInterface::ATOM),
+                'bars' => $bars,
+            ];
+            $this->writeCache($this->cacheKey($symbol), $data, self::CACHE_TTL);
+            $this->writeCache($this->lastSuccessKey($symbol), $data, self::LAST_SUCCESS_TTL);
+
+            return $this->result($symbol, $data, 'ok', 'api_batch');
+        } catch (\Throwable $e) {
+            $this->logger->warning('Yahoo chart request failed.', [
+                'symbol' => $symbol,
+                'error' => $e->getMessage(),
+            ]);
+
+            return $this->fallback($symbol, 'request_error', null);
+        }
     }
 
     /**
