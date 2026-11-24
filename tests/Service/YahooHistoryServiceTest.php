@@ -13,6 +13,16 @@ use Symfony\Component\Lock\Store\InMemoryStore;
 
 class YahooHistoryServiceTest extends TestCase
 {
+    private function makeService(MockHttpClient $client): YahooHistoryService
+    {
+        return new YahooHistoryService(
+            $client,
+            new ArrayAdapter(),
+            new LockFactory(new InMemoryStore()),
+            new NullLogger(),
+        );
+    }
+
     public function testRateLimitOpensSharedCircuitBeforeNextSymbol(): void
     {
         $requestCount = 0;
@@ -20,12 +30,7 @@ class YahooHistoryServiceTest extends TestCase
             $requestCount++;
             return new MockResponse('{"chart":{"result":null}}', ['http_code' => 429]);
         });
-        $service = new YahooHistoryService(
-            $client,
-            new ArrayAdapter(),
-            new LockFactory(new InMemoryStore()),
-            new NullLogger(),
-        );
+        $service = $this->makeService($client);
 
         $first = $service->fetch('ASELS');
         $second = $service->fetch('THYAO');
@@ -36,40 +41,62 @@ class YahooHistoryServiceTest extends TestCase
         self::assertSame(429, $second['httpStatus']);
     }
 
-    public function testBatchHistoryLoadsMultipleSymbolsWithOneRequest(): void
+    public function testBatchHistoryRequestsChartPerSymbolWithRealOhlcAndVolume(): void
     {
-        $requestCount = 0;
-        $client = new MockHttpClient(function (string $method, string $url) use (&$requestCount): MockResponse {
-            ++$requestCount;
-            self::assertStringContainsString('ASELS.IS%2CTHYAO.IS', $url);
+        $requested = [];
+        $client = new MockHttpClient(function (string $method, string $url) use (&$requested): MockResponse {
+            self::assertStringContainsString('/v8/finance/chart/', $url);
+
+            if (str_contains($url, 'ASELS.IS')) {
+                $requested[] = 'ASELS';
+                $start = 100.0;
+            } else {
+                self::assertStringContainsString('THYAO.IS', $url);
+                $requested[] = 'THYAO';
+                $start = 300.0;
+            }
 
             return new MockResponse(json_encode([
-                'spark' => [
-                    'result' => [
-                        $this->historyEntry('ASELS.IS', 100.0),
-                        $this->historyEntry('THYAO.IS', 300.0),
-                    ],
-                ],
+                'chart' => ['result' => [$this->chartResult($start)]],
             ], JSON_THROW_ON_ERROR), ['http_code' => 200]);
         });
-        $service = new YahooHistoryService(
-            $client,
-            new ArrayAdapter(),
-            new LockFactory(new InMemoryStore()),
-            new NullLogger(),
-        );
+        $service = $this->makeService($client);
 
         $results = $service->fetchBatch(['ASELS', 'THYAO']);
 
-        self::assertSame(1, $requestCount);
+        self::assertSame(['ASELS', 'THYAO'], $requested);
         self::assertSame('api_batch', $results['ASELS']['source']);
         self::assertSame('ok', $results['THYAO']['status']);
         self::assertCount(25, $results['ASELS']['bars']);
         self::assertSame(324.0, $results['THYAO']['bars'][24]['close']);
+
+        // spark'ta kaybolan alanlar: gerçek high/low ve hacim gelmeli
+        $bar = $results['THYAO']['bars'][24];
+        self::assertSame(325.0, $bar['high']);
+        self::assertSame(323.0, $bar['low']);
+        self::assertSame(1_000_024, $bar['volume']);
     }
 
-    /** @return array<string, mixed> */
-    private function historyEntry(string $symbol, float $start): array
+    public function testBatchStopsRequestingAfterRateLimit(): void
+    {
+        $requestCount = 0;
+        $client = new MockHttpClient(function () use (&$requestCount): MockResponse {
+            $requestCount++;
+            return new MockResponse('{"chart":{"result":null}}', ['http_code' => 429]);
+        });
+        $service = $this->makeService($client);
+
+        $results = $service->fetchBatch(['ASELS', 'THYAO', 'GARAN']);
+
+        // İlk istek 429 alır, kalan hisseler için istek atılmaz
+        self::assertSame(1, $requestCount);
+        self::assertSame('rate_limited', $results['ASELS']['status']);
+        self::assertSame('rate_limited', $results['THYAO']['status']);
+        self::assertSame('rate_limited', $results['GARAN']['status']);
+    }
+
+    /** @return array<string, mixed> chart.result[0] biçiminde */
+    private function chartResult(float $start): array
     {
         $timestamps = [];
         $open = [];
@@ -88,18 +115,15 @@ class YahooHistoryServiceTest extends TestCase
         }
 
         return [
-            'symbol' => $symbol,
-            'response' => [[
-                'meta' => ['exchangeTimezoneName' => 'Europe/Istanbul'],
-                'timestamp' => $timestamps,
-                'indicators' => ['quote' => [[
-                    'open' => $open,
-                    'high' => $high,
-                    'low' => $low,
-                    'close' => $close,
-                    'volume' => $volume,
-                ]]],
-            ]],
+            'meta' => ['exchangeTimezoneName' => 'Europe/Istanbul'],
+            'timestamp' => $timestamps,
+            'indicators' => ['quote' => [[
+                'open' => $open,
+                'high' => $high,
+                'low' => $low,
+                'close' => $close,
+                'volume' => $volume,
+            ]]],
         ];
     }
 }
