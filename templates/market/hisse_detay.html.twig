@@ -104,7 +104,8 @@
                             <i class="bi bi-graph-up text-warning me-2"></i>Fiyat Grafiği
                         </h5>
                         <div class="btn-group btn-group-sm" role="group">
-                            <button type="button" class="btn btn-outline-secondary btn-sm tf-btn disabled text-muted" data-range="1wk" title="Yakında">1H</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm tf-btn" data-range="1d" onclick="updateChartRange('1d')">1G</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm tf-btn" data-range="1w" onclick="updateChartRange('1w')">1H</button>
                             <button type="button" class="btn btn-outline-secondary btn-sm tf-btn" data-range="1mo" onclick="updateChartRange('1mo')">1A</button>
                             <button type="button" class="btn btn-outline-secondary btn-sm tf-btn active" data-range="6mo" onclick="updateChartRange('6mo')">6A</button>
                             <button type="button" class="btn btn-outline-secondary btn-sm tf-btn" data-range="1y" onclick="updateChartRange('1y')">1Y</button>
@@ -418,54 +419,140 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
-        const fullLabels = {{ chartLabels|json_encode|raw }};
+        const fullDates = {{ chartDates|json_encode|raw }};
         const fullData = {{ chartData|json_encode|raw }};
+        const fullVolumes = {{ chartVolumes|json_encode|raw }};
 
+        const RANGE_BARS = { '1mo': 22, '6mo': 120, '1y': 252, '3y': 756, 'max': Infinity };
+
+        function fmtLabel(dateStr, range) {
+            const d = new Date(dateStr + 'T00:00:00');
+            if (range === '3y' || range === 'max') {
+                return d.toLocaleDateString('tr-TR', { month: 'short', year: '2-digit' });
+            }
+            return d.toLocaleDateString('tr-TR', { day: '2-digit', month: 'short' });
+        }
+
+        function sliceFor(range) {
+            const n = RANGE_BARS[range] ?? 120;
+            const start = Math.max(0, fullData.length - n);
+            return {
+                labels: fullDates.slice(start).map(d => fmtLabel(d, range)),
+                prices: fullData.slice(start),
+                volumes: fullVolumes.slice(start)
+            };
+        }
+
+        function volumeAxisMax(volumes) {
+            // Hacim barları grafiğin alt ~%25'inde kalsın
+            return Math.max(1, ...volumes) * 4;
+        }
+
+        const initial = sliceFor('6mo');
         const ctx = document.getElementById('priceChart').getContext('2d');
         window.priceChart = new Chart(ctx, {
-            type: 'line',
+            type: 'bar',
             data: {
-                labels: fullLabels.slice(-120),
-                datasets: [{
-                    label: 'Kapanış Fiyatı',
-                    data: fullData.slice(-120),
-                    borderColor: '#10b981',
-                    backgroundColor: 'rgba(16, 185, 129, 0.1)',
-                    borderWidth: 2,
-                    pointRadius: 0,
-                    pointHoverRadius: 5,
-                    fill: true,
-                    tension: 0.1
-                }]
+                labels: initial.labels,
+                datasets: [
+                    {
+                        type: 'line',
+                        label: 'Kapanış',
+                        data: initial.prices,
+                        yAxisID: 'y',
+                        order: 1,
+                        borderColor: '#10b981',
+                        backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                        borderWidth: 2,
+                        pointRadius: 0,
+                        pointHoverRadius: 5,
+                        fill: true,
+                        tension: 0.1
+                    },
+                    {
+                        type: 'bar',
+                        label: 'Hacim',
+                        data: initial.volumes,
+                        yAxisID: 'yVol',
+                        order: 2,
+                        backgroundColor: 'rgba(148, 163, 184, 0.35)',
+                        borderWidth: 0,
+                        barPercentage: 1.0,
+                        categoryPercentage: 1.0
+                    }
+                ]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: function (c) {
+                                if (c.dataset.type === 'bar') {
+                                    return 'Hacim: ' + Number(c.parsed.y).toLocaleString('tr-TR');
+                                }
+                                return 'Kapanış: ' + Number(c.parsed.y).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                            }
+                        }
+                    }
+                },
                 scales: {
                     x: { grid: { color: 'rgba(255, 255, 255, 0.05)' }, ticks: { color: '#9ca3af', maxTicksLimit: 10 } },
-                    y: { grid: { color: 'rgba(255, 255, 255, 0.05)' }, ticks: { color: '#9ca3af' }, position: 'right' }
+                    y: { grid: { color: 'rgba(255, 255, 255, 0.05)' }, ticks: { color: '#9ca3af' }, position: 'right' },
+                    yVol: { display: false, position: 'left', beginAtZero: true, max: volumeAxisMax(initial.volumes), grid: { drawOnChartArea: false } }
                 },
                 interaction: { mode: 'index', intersect: false }
             }
         });
 
-        function updateChartRange(range) {
+        const intradayCache = {};
+        let currentRange = '6mo';
+
+        async function loadIntraday(range) {
+            const hit = intradayCache[range];
+            if (hit && Date.now() - hit.t < 60000) {
+                return hit.data;
+            }
+            const res = await fetch('/api/market/intraday?symbol={{ symbol }}&period=' + range);
+            const json = await res.json();
+            if (json.status !== 'ok') {
+                throw new Error(json.message || 'Veri alınamadı');
+            }
+            intradayCache[range] = { t: Date.now(), data: json };
+            return json;
+        }
+
+        function setActiveRange(range) {
             document.querySelectorAll('.tf-btn').forEach(btn => btn.classList.remove('active'));
-            document.querySelector(`.tf-btn[data-range="${range}"]`).classList.add('active');
+            const el = document.querySelector(`.tf-btn[data-range="${range}"]`);
+            if (el) el.classList.add('active');
+        }
 
-            let sliceCount = fullData.length;
-            if (range === '1mo') sliceCount = 22;
-            if (range === '6mo') sliceCount = 120;
-            if (range === '1y') sliceCount = 252;
-            if (range === '3y') sliceCount = 756;
-            if (range === 'max') sliceCount = fullData.length;
+        async function updateChartRange(range) {
+            const previous = currentRange;
+            setActiveRange(range);
 
-            const newLabels = fullLabels.slice(-Math.min(sliceCount, fullLabels.length));
-            const newData = fullData.slice(-Math.min(sliceCount, fullData.length));
+            let s;
+            try {
+                if (range === '1d' || range === '1w') {
+                    const d = await loadIntraday(range);
+                    s = { labels: d.labels, prices: d.prices, volumes: d.volumes };
+                } else {
+                    s = sliceFor(range);
+                }
+            } catch (e) {
+                setActiveRange(previous);
+                alert('Gün içi veri alınamadı: ' + e.message);
+                return;
+            }
 
-            window.priceChart.data.labels = newLabels;
-            window.priceChart.data.datasets[0].data = newData;
+            currentRange = range;
+            window.priceChart.data.labels = s.labels;
+            window.priceChart.data.datasets[0].data = s.prices;
+            window.priceChart.data.datasets[1].data = s.volumes;
+            window.priceChart.options.scales.yVol.max = volumeAxisMax(s.volumes);
             window.priceChart.update();
         }
     </script>

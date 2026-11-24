@@ -13,6 +13,7 @@ use Symfony\Component\Lock\Store\InMemoryStore;
 
 class YahooHistoryServiceTest extends TestCase
 {
+
     private function makeService(MockHttpClient $client): YahooHistoryService
     {
         return new YahooHistoryService(

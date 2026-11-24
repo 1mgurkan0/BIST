@@ -127,27 +127,42 @@ class MarketController extends AbstractController
         if ($usdTryPrice > 0 && isset($fundamentals['market_cap'])) {
             $fundamentals['market_cap_usd'] = $fundamentals['market_cap'] / $usdTryPrice;
         }
-        
-        $historyData = $yahoo->fetch($symbol);
-        $bars = $historyData['bars'] ?? [];
-        $chartLabels = [];
+
+        $historyData = $yahoo->fetchLong($symbol);
+        $chartDates = [];
         $chartData = [];
-        $slice = array_slice($bars, -120); // roughly 6 months
-        foreach ($slice as $bar) {
-            if (is_numeric($bar['close'] ?? null)) {
-                $chartLabels[] = date('d M', strtotime($bar['date']));
+        $chartVolumes = [];
+        foreach ($historyData['bars'] ?? [] as $bar) {
+            if (is_numeric($bar['close'] ?? null) && is_string($bar['date'] ?? null)) {
+                $chartDates[] = $bar['date'];
                 $chartData[] = (float) $bar['close'];
+                $chartVolumes[] = is_numeric($bar['volume'] ?? null) ? (int) $bar['volume'] : 0;
             }
         }
+
         return $this->render('market/hisse_detay.html.twig', [
             'stock' => $stockData,
             'symbol' => $symbol,
             'newsList' => $newsList,
             'lastUpdate' => $symbolUpdatedAt > 0 ? date('d.m.Y H:i:s', $symbolUpdatedAt) : '-',
             'fundamentals' => $fundamentals,
-            'chartLabels' => $chartLabels,
+            'chartDates' => $chartDates,
             'chartData' => $chartData,
+            'chartVolumes' => $chartVolumes,
         ]);
+    }
+
+    #[Route('/api/market/intraday', name: 'api_market_intraday', methods: ['GET'])]
+    public function intraday(Request $request, \App\Service\YahooHistoryService $yahoo): JsonResponse
+    {
+        $symbol = strtoupper(trim((string) $request->query->get('symbol', '')));
+        $period = (string) $request->query->get('period', '1d');
+
+        if (!preg_match('/^[A-Z0-9]{2,20}$/', $symbol) || !in_array($period, ['1d', '1w'], true)) {
+            return $this->json(['status' => 'error', 'message' => 'Geçersiz istek.'], 400);
+        }
+
+        return $this->json($yahoo->fetchIntraday($symbol, $period));
     }
 
     #[Route('/api/market/poll', name: 'api_market_poll', methods: ['GET'])]

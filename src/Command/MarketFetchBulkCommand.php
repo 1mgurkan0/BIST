@@ -106,15 +106,24 @@ class MarketFetchBulkCommand extends Command
             try {
                 $previousClose = $data['price'] / (1 + ($data['change'] / 100));
                 $bars = $historyMap[$symbol]['bars'] ?? [];
-                
+
                 if (!empty($bars)) {
-                    $lastKnown = end($bars);
+                    $today = (new \DateTimeImmutable('now', new \DateTimeZone('Europe/Istanbul')))->format('Y-m-d');
+                    $price = (float) $data['price'];
+                    
+                    $todayBar = null;
+                    if ((end($bars)['date'] ?? null) === $today) {
+                        $todayBar = array_pop($bars);
+                    }
+                    $prevClose = !empty($bars) ? (float) end($bars)['close'] : $price;
+
                     $bars[] = [
-                        'close'  => $data['price'],
-                        'open'   => $lastKnown['close'] ?? $data['price'],
-                        'high'   => max($lastKnown['close'] ?? $data['price'], $data['price']),
-                        'low'    => min($lastKnown['close'] ?? $data['price'], $data['price']),
-                        'volume' => $lastKnown['volume'] ?? 0,
+                        'date'   => $today,
+                        'open'   => $todayBar['open'] ?? $prevClose,
+                        'high'   => max($todayBar['high'] ?? $price, $price),
+                        'low'    => min($todayBar['low'] ?? $price, $price),
+                        'close'  => $price,
+                        'volume' => $data['volume'] ?? ($todayBar['volume'] ?? 0),
                     ];
                 }
                 
