@@ -37,7 +37,7 @@ class MarketFetchBulkCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $lock = $this->lockFactory->createLock('market_fetch_bulk', 120.0, false);
+        $lock = $this->lockFactory->createLock('market_fetch_bulk', 900.0, false);
         if (!$lock->acquire()) {
             (new SymfonyStyle($input, $output))->warning('Baska bir toplu cekim halen calisiyor.');
             return Command::SUCCESS;
@@ -68,8 +68,6 @@ class MarketFetchBulkCommand extends Command
         }
 
         $historyMap = $this->historyService->fetchBatch($symbols);
-        file_put_contents('var/debug_history.json', json_encode($historyMap['THYAO'] ?? ['error' => 'Not found']));
-        
         $aiCacheFile = 'var/ai_log_cache.json';
         if (file_exists($aiCacheFile) && time() - filemtime($aiCacheFile) < 3600) {
             $aiLogs = json_decode(file_get_contents($aiCacheFile), true) ?? [];
@@ -110,7 +108,7 @@ class MarketFetchBulkCommand extends Command
                 if (!empty($bars)) {
                     $today = (new \DateTimeImmutable('now', new \DateTimeZone('Europe/Istanbul')))->format('Y-m-d');
                     $price = (float) $data['price'];
-                    
+
                     $todayBar = null;
                     if ((end($bars)['date'] ?? null) === $today) {
                         $todayBar = array_pop($bars);

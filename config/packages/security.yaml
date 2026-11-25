@@ -51,7 +51,7 @@ security:
     - { path: ^/hisse/.*, roles: PUBLIC_ACCESS }
     - { path: ^/bist-tarama, roles: PUBLIC_ACCESS }
     - { path: ^/ara, roles: PUBLIC_ACCESS }
-    - { path: ^/api/market/poll, roles: PUBLIC_ACCESS }
+    - { path: '^/api/market/(poll|intraday|financials)$', roles: PUBLIC_ACCESS }
     - { path: ^/, roles: ROLE_ADMIN }
 
 when@test:

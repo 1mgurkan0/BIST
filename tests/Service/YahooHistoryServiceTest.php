@@ -95,7 +95,22 @@ class YahooHistoryServiceTest extends TestCase
         self::assertSame('rate_limited', $results['THYAO']['status']);
         self::assertSame('rate_limited', $results['GARAN']['status']);
     }
+    public function testIntradayFailureIsCachedAndDoesNotHammerYahoo(): void
+    {
+        $requestCount = 0;
+        $client = new MockHttpClient(function () use (&$requestCount): MockResponse {
+            $requestCount++;
+            return new MockResponse('', ['http_code' => 500]);
+        });
+        $service = $this->makeService($client);
 
+        $first = $service->fetchIntraday('THYAO', '1d');
+        $second = $service->fetchIntraday('THYAO', '1d');
+
+        self::assertSame('error', $first['status']);
+        self::assertSame('error', $second['status']);
+        self::assertSame(1, $requestCount);
+    }
     /** @return array<string, mixed> chart.result[0] biçiminde */
     private function chartResult(float $start): array
     {

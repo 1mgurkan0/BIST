@@ -98,23 +98,41 @@
                 </div>
 
                 <!-- FİYAT GRAFİĞİ -->
-                <div class="card-custom p-0 rounded-4 overflow-hidden border-secondary shadow-lg mb-4" style="background-color: #111827;">
-                    <div class="p-3 border-bottom border-secondary bg-dark d-flex justify-content-between align-items-center flex-wrap gap-2">
-                        <h5 class="fw-bold text-light mb-0">
-                            <i class="bi bi-graph-up text-warning me-2"></i>Fiyat Grafiği
-                        </h5>
-                        <div class="btn-group btn-group-sm" role="group">
-                            <button type="button" class="btn btn-outline-secondary btn-sm tf-btn" data-range="1d" onclick="updateChartRange('1d')">1G</button>
-                            <button type="button" class="btn btn-outline-secondary btn-sm tf-btn" data-range="1w" onclick="updateChartRange('1w')">1H</button>
-                            <button type="button" class="btn btn-outline-secondary btn-sm tf-btn" data-range="1mo" onclick="updateChartRange('1mo')">1A</button>
-                            <button type="button" class="btn btn-outline-secondary btn-sm tf-btn active" data-range="6mo" onclick="updateChartRange('6mo')">6A</button>
-                            <button type="button" class="btn btn-outline-secondary btn-sm tf-btn" data-range="1y" onclick="updateChartRange('1y')">1Y</button>
-                            <button type="button" class="btn btn-outline-secondary btn-sm tf-btn" data-range="3y" onclick="updateChartRange('3y')">3Y</button>
-                            <button type="button" class="btn btn-outline-secondary btn-sm tf-btn" data-range="max" onclick="updateChartRange('max')">Tümü</button>
+                <style>
+                    #chartCard { background: linear-gradient(180deg, #121c2b 0%, #0e1622 100%) !important; }
+                    #chartCard .tf-btn, #chartCard .type-btn { color: #94a3b8; border-color: rgba(148,163,184,.25); font-weight: 600; }
+                    #chartCard .tf-btn:hover, #chartCard .type-btn:hover { color: #f8fafc; background: rgba(148,163,184,.12); }
+                    #chartCard .tf-btn.active, #chartCard .type-btn.active { background: #eab308; color: #0b1220; border-color: #eab308; }
+                    #chartCard .sma-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: .78rem; font-weight: 600; color: #94a3b8; cursor: pointer; user-select: none; }
+                    #chartCard .sma-toggle input { accent-color: #eab308; }
+                    #chartLegend { min-height: 30px; font-size: .82rem; }
+                    #chartLegend .lg { margin-right: 14px; white-space: nowrap; }
+                    #chartLegend .lg-k { color: #64748b; margin-right: 4px; }
+                </style>
+                <div class="card-custom p-0 rounded-4 overflow-hidden border-secondary shadow-lg mb-4" id="chartCard">
+                    <div class="p-3 border-bottom border-secondary d-flex justify-content-between align-items-center flex-wrap gap-2" style="background: rgba(15,23,42,.6);">
+                        <div class="btn-group btn-group-sm" role="group" aria-label="Zaman aralığı">
+                            <button type="button" class="btn btn-outline-secondary tf-btn" data-range="1d" onclick="setRange('1d')">1G</button>
+                            <button type="button" class="btn btn-outline-secondary tf-btn" data-range="1w" onclick="setRange('1w')">1H</button>
+                            <button type="button" class="btn btn-outline-secondary tf-btn" data-range="1mo" onclick="setRange('1mo')">1A</button>
+                            <button type="button" class="btn btn-outline-secondary tf-btn active" data-range="6mo" onclick="setRange('6mo')">6A</button>
+                            <button type="button" class="btn btn-outline-secondary tf-btn" data-range="1y" onclick="setRange('1y')">1Y</button>
+                            <button type="button" class="btn btn-outline-secondary tf-btn" data-range="3y" onclick="setRange('3y')">3Y</button>
+                            <button type="button" class="btn btn-outline-secondary tf-btn" data-range="max" onclick="setRange('max')">Tümü</button>
+                        </div>
+                        <div class="d-flex align-items-center gap-3 flex-wrap">
+                            <label class="sma-toggle"><input type="checkbox" id="toggleSma20"> <span style="color:#f59e0b">●</span> SMA20</label>
+                            <label class="sma-toggle"><input type="checkbox" id="toggleSma50"> <span style="color:#38bdf8">●</span> SMA50</label>
+                            <div class="btn-group btn-group-sm" role="group" aria-label="Grafik türü">
+                                <button type="button" class="btn btn-outline-secondary type-btn active" data-type="candle" onclick="setType('candle')">Mum</button>
+                                <button type="button" class="btn btn-outline-secondary type-btn" data-type="area" onclick="setType('area')">Çizgi</button>
+                            </div>
                         </div>
                     </div>
-                    <div style="height: 400px; width: 100%; padding: 20px;">
-                        <canvas id="priceChart"></canvas>
+                    <div id="chartLegend" class="px-3 pt-2 font-monospace text-secondary"></div>
+                    <div class="position-relative px-2 pb-2">
+                        <div id="priceChart" style="height: 420px; width: 100%;"></div>
+                        <div id="chartMsg" class="d-none position-absolute top-50 start-50 translate-middle text-center small px-3 py-2 rounded-3" style="background: rgba(15,23,42,.92); border: 1px solid rgba(148,163,184,.25); color: #e2e8f0;"></div>
                     </div>
                 </div>
 
@@ -321,6 +339,17 @@
                         </div>
                     </div>
                 </div>
+
+                <div class="card-custom p-4 shadow-sm border-secondary mb-4" style="background-color: #111827;">
+                    <h4 class="fw-bold text-light mb-3 border-bottom border-secondary pb-2">
+                        <i class="bi bi-table text-warning me-2"></i>Çeyreklik Finansallar
+                    </h4>
+                    <div id="finBody">
+                        <div class="text-center text-secondary p-4">
+                            <div class="spinner-border spinner-border-sm me-2" role="status"></div>Yükleniyor...
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <!-- SEKME 5: HİSSE HABERLERİ -->
@@ -417,143 +446,347 @@
         setInterval(fetchLiveMarketData, 20000);
     </script>
 
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
     <script>
-        const fullDates = {{ chartDates|json_encode|raw }};
-        const fullData = {{ chartData|json_encode|raw }};
-        const fullVolumes = {{ chartVolumes|json_encode|raw }};
-
+        const DAILY = {{ chartCandles|json_encode|raw }};
         const RANGE_BARS = { '1mo': 22, '6mo': 120, '1y': 252, '3y': 756, 'max': Infinity };
-
-        function fmtLabel(dateStr, range) {
-            const d = new Date(dateStr + 'T00:00:00');
-            if (range === '3y' || range === 'max') {
-                return d.toLocaleDateString('tr-TR', { month: 'short', year: '2-digit' });
-            }
-            return d.toLocaleDateString('tr-TR', { day: '2-digit', month: 'short' });
-        }
-
-        function sliceFor(range) {
-            const n = RANGE_BARS[range] ?? 120;
-            const start = Math.max(0, fullData.length - n);
-            return {
-                labels: fullDates.slice(start).map(d => fmtLabel(d, range)),
-                prices: fullData.slice(start),
-                volumes: fullVolumes.slice(start)
-            };
-        }
-
-        function volumeAxisMax(volumes) {
-            // Hacim barları grafiğin alt ~%25'inde kalsın
-            return Math.max(1, ...volumes) * 4;
-        }
-
-        const initial = sliceFor('6mo');
-        const ctx = document.getElementById('priceChart').getContext('2d');
-        window.priceChart = new Chart(ctx, {
-            type: 'bar',
-            data: {
-                labels: initial.labels,
-                datasets: [
-                    {
-                        type: 'line',
-                        label: 'Kapanış',
-                        data: initial.prices,
-                        yAxisID: 'y',
-                        order: 1,
-                        borderColor: '#10b981',
-                        backgroundColor: 'rgba(16, 185, 129, 0.1)',
-                        borderWidth: 2,
-                        pointRadius: 0,
-                        pointHoverRadius: 5,
-                        fill: true,
-                        tension: 0.1
-                    },
-                    {
-                        type: 'bar',
-                        label: 'Hacim',
-                        data: initial.volumes,
-                        yAxisID: 'yVol',
-                        order: 2,
-                        backgroundColor: 'rgba(148, 163, 184, 0.35)',
-                        borderWidth: 0,
-                        barPercentage: 1.0,
-                        categoryPercentage: 1.0
-                    }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: { display: false },
-                    tooltip: {
-                        callbacks: {
-                            label: function (c) {
-                                if (c.dataset.type === 'bar') {
-                                    return 'Hacim: ' + Number(c.parsed.y).toLocaleString('tr-TR');
-                                }
-                                return 'Kapanış: ' + Number(c.parsed.y).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                            }
-                        }
-                    }
-                },
-                scales: {
-                    x: { grid: { color: 'rgba(255, 255, 255, 0.05)' }, ticks: { color: '#9ca3af', maxTicksLimit: 10 } },
-                    y: { grid: { color: 'rgba(255, 255, 255, 0.05)' }, ticks: { color: '#9ca3af' }, position: 'right' },
-                    yVol: { display: false, position: 'left', beginAtZero: true, max: volumeAxisMax(initial.volumes), grid: { drawOnChartArea: false } }
-                },
-                interaction: { mode: 'index', intersect: false }
-            }
-        });
-
+        const UP = '#22c55e';
+        const DOWN = '#ef4444';
+        const STATE = { range: '6mo', type: 'candle', intraday: false, data: DAILY, chart: null, series: null };
+        let KEY_INDEX = new Map();
         const intradayCache = {};
-        let currentRange = '6mo';
+
+        function fmt(n, d) {
+            d = d === undefined ? 2 : d;
+            return Number(n).toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d });
+        }
+
+        function fmtVol(v) {
+            if (v >= 1e9) return fmt(v / 1e9) + ' Mr';
+            if (v >= 1e6) return fmt(v / 1e6) + ' Mn';
+            if (v >= 1e3) return fmt(v / 1e3, 1) + ' B';
+            return String(v);
+        }
+
+        function timeKey(t) {
+            if (t && typeof t === 'object') {
+                return t.year + '-' + String(t.month).padStart(2, '0') + '-' + String(t.day).padStart(2, '0');
+            }
+            return t;
+        }
+
+        function fmtTime(t) {
+            if (typeof t === 'number') {
+                const d = new Date(t * 1000);
+                const p = n => String(n).padStart(2, '0');
+                return p(d.getUTCDate()) + '.' + p(d.getUTCMonth() + 1) + ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes());
+            }
+            const parts = String(t).split('-');
+            return parts[2] + '.' + parts[1] + '.' + parts[0];
+        }
+
+        function smaData(candles, period) {
+            const out = [];
+            let sum = 0;
+            for (let i = 0; i < candles.length; i++) {
+                sum += candles[i].close;
+                if (i >= period) sum -= candles[i - period].close;
+                if (i >= period - 1) out.push({ time: candles[i].time, value: sum / period });
+            }
+            return out;
+        }
+
+        function showLegend(c) {
+            const el = document.getElementById('chartLegend');
+            if (!c) { el.innerHTML = ''; return; }
+            const idx = KEY_INDEX.get(timeKey(c.time));
+            const prev = idx > 0 ? STATE.data[idx - 1] : null;
+            const chg = prev ? ((c.close - prev.close) / prev.close) * 100 : null;
+            const col = c.close >= c.open ? UP : DOWN;
+            const chgHtml = chg === null ? '' : '<span class="lg"><span style="color:' + (chg >= 0 ? UP : DOWN) + '">' + (chg >= 0 ? '▲ ' : '▼ ') + '%' + fmt(Math.abs(chg)) + '</span></span>';
+            el.innerHTML =
+                '<span class="lg"><span class="lg-k">' + fmtTime(c.time) + '</span></span>' +
+                '<span class="lg"><span class="lg-k">A</span><span style="color:' + col + '">' + fmt(c.open) + '</span></span>' +
+                '<span class="lg"><span class="lg-k">Y</span><span style="color:' + col + '">' + fmt(c.high) + '</span></span>' +
+                '<span class="lg"><span class="lg-k">D</span><span style="color:' + col + '">' + fmt(c.low) + '</span></span>' +
+                '<span class="lg"><span class="lg-k">K</span><span style="color:' + col + '">' + fmt(c.close) + '</span></span>' +
+                chgHtml +
+                '<span class="lg"><span class="lg-k">Hacim</span><span class="text-light">' + fmtVol(c.volume || 0) + '</span></span>';
+        }
+
+        function showMsg(text) {
+            const m = document.getElementById('chartMsg');
+            m.textContent = text;
+            m.classList.remove('d-none');
+        }
+
+        function hideMsg() {
+            document.getElementById('chartMsg').classList.add('d-none');
+        }
+
+        function setLoading(on) {
+            document.getElementById('priceChart').style.opacity = on ? '0.45' : '1';
+        }
+
+        function markRange(range) {
+            document.querySelectorAll('#chartCard .tf-btn').forEach(b => b.classList.toggle('active', b.dataset.range === range));
+        }
+
+        function markType(type) {
+            document.querySelectorAll('#chartCard .type-btn').forEach(b => b.classList.toggle('active', b.dataset.type === type));
+        }
+
+        function draw() {
+            const el = document.getElementById('priceChart');
+            if (STATE.chart) {
+                STATE.chart.remove();
+                STATE.chart = null;
+            }
+
+            const data = STATE.data;
+            if (!data || data.length === 0) {
+                showMsg('Grafik için veri bulunamadı.');
+                return;
+            }
+            hideMsg();
+
+            const chart = LightweightCharts.createChart(el, {
+                width: el.clientWidth,
+                height: 420,
+                layout: {
+                    background: { type: 'solid', color: 'transparent' },
+                    textColor: '#94a3b8',
+                    fontFamily: 'Inter, system-ui, sans-serif',
+                    fontSize: 12
+                },
+                grid: {
+                    vertLines: { color: 'rgba(148,163,184,0.06)' },
+                    horzLines: { color: 'rgba(148,163,184,0.08)' }
+                },
+                rightPriceScale: {
+                    borderColor: 'rgba(148,163,184,0.2)',
+                    scaleMargins: { top: 0.06, bottom: 0.26 }
+                },
+                timeScale: {
+                    borderColor: 'rgba(148,163,184,0.2)',
+                    timeVisible: STATE.intraday,
+                    secondsVisible: false,
+                    rightOffset: 4
+                },
+                crosshair: {
+                    mode: LightweightCharts.CrosshairMode.Normal,
+                    vertLine: { color: 'rgba(234,179,8,0.5)', labelBackgroundColor: '#ca8a04' },
+                    horzLine: { color: 'rgba(234,179,8,0.5)', labelBackgroundColor: '#ca8a04' }
+                },
+                localization: { locale: 'tr-TR' }
+            });
+
+            let series;
+            if (STATE.type === 'candle') {
+                series = chart.addCandlestickSeries({
+                    upColor: UP, downColor: DOWN,
+                    borderUpColor: UP, borderDownColor: DOWN,
+                    wickUpColor: UP, wickDownColor: DOWN
+                });
+                series.setData(data.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
+            } else {
+                const rising = data[data.length - 1].close >= data[0].close;
+                const base = rising ? '34,197,94' : '239,68,68';
+                series = chart.addAreaSeries({
+                    lineColor: rising ? UP : DOWN,
+                    topColor: 'rgba(' + base + ',0.30)',
+                    bottomColor: 'rgba(' + base + ',0.0)',
+                    lineWidth: 2
+                });
+                series.setData(data.map(c => ({ time: c.time, value: c.close })));
+            }
+
+            const vol = chart.addHistogramSeries({
+                priceFormat: { type: 'volume' },
+                priceScaleId: 'vol',
+                lastValueVisible: false,
+                priceLineVisible: false
+            });
+            chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+            vol.setData(data.map(c => ({
+                time: c.time,
+                value: c.volume || 0,
+                color: c.close >= c.open ? 'rgba(34,197,94,0.35)' : 'rgba(239,68,68,0.35)'
+            })));
+
+            if (!STATE.intraday) {
+                if (document.getElementById('toggleSma20').checked) {
+                    chart.addLineSeries({ color: '#f59e0b', lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false })
+                        .setData(smaData(data, 20));
+                }
+                if (document.getElementById('toggleSma50').checked) {
+                    chart.addLineSeries({ color: '#38bdf8', lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false })
+                        .setData(smaData(data, 50));
+                }
+            }
+
+            KEY_INDEX = new Map(data.map((c, i) => [c.time, i]));
+            const byKey = new Map(data.map(c => [c.time, c]));
+            chart.subscribeCrosshairMove(param => {
+                const c = param && param.time ? byKey.get(timeKey(param.time)) : null;
+                showLegend(c || data[data.length - 1]);
+            });
+
+            STATE.chart = chart;
+            STATE.series = series;
+            showLegend(data[data.length - 1]);
+            applyVisible();
+        }
+
+        function applyVisible() {
+            if (!STATE.chart) return;
+            const n = RANGE_BARS[STATE.range];
+            const len = STATE.data.length;
+            if (STATE.intraday || !n || n === Infinity || len <= n) {
+                STATE.chart.timeScale().fitContent();
+                return;
+            }
+            STATE.chart.timeScale().setVisibleLogicalRange({ from: len - n, to: len + 2 });
+        }
 
         async function loadIntraday(range) {
             const hit = intradayCache[range];
-            if (hit && Date.now() - hit.t < 60000) {
-                return hit.data;
-            }
+            if (hit && Date.now() - hit.t < 60000) return hit.data;
             const res = await fetch('/api/market/intraday?symbol={{ symbol }}&period=' + range);
             const json = await res.json();
-            if (json.status !== 'ok') {
-                throw new Error(json.message || 'Veri alınamadı');
-            }
+            if (json.status !== 'ok') throw new Error(json.message || 'Veri alınamadı');
             intradayCache[range] = { t: Date.now(), data: json };
             return json;
         }
 
-        function setActiveRange(range) {
-            document.querySelectorAll('.tf-btn').forEach(btn => btn.classList.remove('active'));
-            const el = document.querySelector(`.tf-btn[data-range="${range}"]`);
-            if (el) el.classList.add('active');
-        }
-
-        async function updateChartRange(range) {
-            const previous = currentRange;
-            setActiveRange(range);
-
-            let s;
+        async function setRange(range) {
+            const prev = STATE.range;
+            markRange(range);
+            hideMsg();
             try {
                 if (range === '1d' || range === '1w') {
+                    setLoading(true);
                     const d = await loadIntraday(range);
-                    s = { labels: d.labels, prices: d.prices, volumes: d.volumes };
+                    STATE.range = range;
+                    STATE.intraday = true;
+                    STATE.data = d.candles;
+                    draw();
+                    if (d.stale) {
+                        showMsg('Veri güncel olmayabilir: ' + (d.message || 'Yahoo yanıt vermedi.'));
+                        setTimeout(hideMsg, 4000);
+                    }
                 } else {
-                    s = sliceFor(range);
+                    STATE.range = range;
+                    if (STATE.intraday || !STATE.chart) {
+                        STATE.intraday = false;
+                        STATE.data = DAILY;
+                        draw();
+                    } else {
+                        applyVisible();
+                    }
                 }
             } catch (e) {
-                setActiveRange(previous);
-                alert('Gün içi veri alınamadı: ' + e.message);
-                return;
+                markRange(prev);
+                showMsg('Gün içi veri alınamadı: ' + e.message);
+                setTimeout(hideMsg, 4000);
+            } finally {
+                setLoading(false);
             }
-
-            currentRange = range;
-            window.priceChart.data.labels = s.labels;
-            window.priceChart.data.datasets[0].data = s.prices;
-            window.priceChart.data.datasets[1].data = s.volumes;
-            window.priceChart.options.scales.yVol.max = volumeAxisMax(s.volumes);
-            window.priceChart.update();
         }
+
+        function setType(type) {
+            STATE.type = type;
+            markType(type);
+            draw();
+        }
+
+        document.getElementById('toggleSma20').addEventListener('change', draw);
+        document.getElementById('toggleSma50').addEventListener('change', draw);
+        window.addEventListener('resize', () => {
+            if (STATE.chart) STATE.chart.applyOptions({ width: document.getElementById('priceChart').clientWidth });
+        });
+        document.getElementById('ozet-tab').addEventListener('shown.bs.tab', () => {
+            if (STATE.chart) STATE.chart.applyOptions({ width: document.getElementById('priceChart').clientWidth });
+        });
+
+        draw();
+
+        /* ---------- Çeyreklik finansallar ---------- */
+        let finLoaded = false;
+
+        function money(v, cur) {
+            if (v === null || v === undefined) return '-';
+            const sym = cur === 'USD' ? '$' : (cur === 'TRY' ? '₺' : cur);
+            const a = Math.abs(v);
+            let s;
+            if (a >= 1e9) s = fmt(v / 1e9) + ' Mr';
+            else if (a >= 1e6) s = fmt(v / 1e6) + ' Mn';
+            else s = fmt(v, 0);
+            return s + ' ' + sym;
+        }
+
+        function pct(v, signed) {
+            if (v === null || v === undefined) return '-';
+            return (signed && v > 0 ? '+' : '') + '%' + fmt(v, 1);
+        }
+
+        function quarterLabel(date) {
+            const p = String(date).split('-');
+            return p[0] + ' Ç' + Math.ceil(parseInt(p[1], 10) / 3);
+        }
+
+        function buildFinTable(j) {
+            const qs = j.quarters;
+            const cur = j.currency;
+            const head = '<tr><th class="text-secondary fw-bold small"></th>' +
+                qs.map(q => '<th class="text-secondary fw-bold small text-end text-nowrap">' + quarterLabel(q.date) + '</th>').join('') + '</tr>';
+
+            const rows = [
+                ['Gelir', q => money(q.revenue, cur), null],
+                ['Gelir değişimi (çeyreğe göre)', q => pct(q.revenueQoq, true), q => q.revenueQoq],
+                ['FAVÖK', q => money(q.ebitda, cur), q => q.ebitda],
+                ['FAVÖK marjı', q => pct(q.ebitdaMargin), null],
+                ['Net kâr', q => money(q.netIncome, cur), q => q.netIncome],
+                ['Net kâr marjı', q => pct(q.netMargin), q => q.netMargin],
+                ['Özsermaye', q => money(q.equity, cur), null],
+                ['Toplam borç', q => money(q.debt, cur), null],
+                ['Borç / Özsermaye', q => q.debtToEquity === null ? '-' : fmt(q.debtToEquity) + 'x', null]
+            ];
+
+            const body = rows.map(r => {
+                const cells = qs.map(q => {
+                    const sign = r[2] ? r[2](q) : null;
+                    const color = sign === null || sign === undefined ? 'text-light' : (sign > 0 ? 'text-success' : (sign < 0 ? 'text-danger' : 'text-light'));
+                    return '<td class="text-end font-monospace text-nowrap ' + color + '">' + r[1](q) + '</td>';
+                }).join('');
+                return '<tr><td class="text-secondary small text-nowrap">' + r[0] + '</td>' + cells + '</tr>';
+            }).join('');
+
+            return '<div class="table-responsive"><table class="table table-sm align-middle mb-2" style="--bs-table-bg: transparent; --bs-table-color: #f8fafc; --bs-table-border-color: rgba(148,163,184,.14);">' +
+                '<thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>' +
+                '<div class="small text-secondary">Tutarlar şirketin raporlama para biriminde (' + cur + ') gösterilir; yukarıdaki kutular ₺ cinsindendir. Kaynak: Yahoo Finance, gecikmeli olabilir.</div>';
+        }
+
+        async function loadFinancials() {
+            if (finLoaded) return;
+            const box = document.getElementById('finBody');
+            try {
+                const res = await fetch('/api/market/financials?symbol={{ symbol }}');
+                const j = await res.json();
+                if (j.status !== 'ok' || !j.quarters || j.quarters.length === 0) {
+                    throw new Error(j.message || 'Veri yok');
+                }
+                box.innerHTML = buildFinTable(j);
+                finLoaded = true;
+            } catch (e) {
+                const d = document.createElement('div');
+                d.className = 'text-center text-secondary p-4';
+                d.textContent = 'Çeyreklik veri alınamadı: ' + e.message;
+                box.innerHTML = '';
+                box.appendChild(d);
+            }
+        }
+
+        document.getElementById('mali-tab').addEventListener('shown.bs.tab', loadFinancials);
     </script>
 {% endblock %}

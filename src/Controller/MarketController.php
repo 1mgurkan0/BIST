@@ -129,16 +129,23 @@ class MarketController extends AbstractController
         }
 
         $historyData = $yahoo->fetchLong($symbol);
-        $chartDates = [];
-        $chartData = [];
-        $chartVolumes = [];
+        $candlesByDate = [];
         foreach ($historyData['bars'] ?? [] as $bar) {
-            if (is_numeric($bar['close'] ?? null) && is_string($bar['date'] ?? null)) {
-                $chartDates[] = $bar['date'];
-                $chartData[] = (float) $bar['close'];
-                $chartVolumes[] = is_numeric($bar['volume'] ?? null) ? (int) $bar['volume'] : 0;
+            if (!is_numeric($bar['close'] ?? null) || !is_string($bar['date'] ?? null)) {
+                continue;
             }
+            $close = (float) $bar['close'];
+            $candlesByDate[$bar['date']] = [
+                'time' => $bar['date'],
+                'open' => is_numeric($bar['open'] ?? null) ? (float) $bar['open'] : $close,
+                'high' => is_numeric($bar['high'] ?? null) ? (float) $bar['high'] : $close,
+                'low' => is_numeric($bar['low'] ?? null) ? (float) $bar['low'] : $close,
+                'close' => $close,
+                'volume' => is_numeric($bar['volume'] ?? null) ? (int) $bar['volume'] : 0,
+            ];
         }
+        ksort($candlesByDate);
+        $chartCandles = array_values($candlesByDate);
 
         return $this->render('market/hisse_detay.html.twig', [
             'stock' => $stockData,
@@ -146,14 +153,12 @@ class MarketController extends AbstractController
             'newsList' => $newsList,
             'lastUpdate' => $symbolUpdatedAt > 0 ? date('d.m.Y H:i:s', $symbolUpdatedAt) : '-',
             'fundamentals' => $fundamentals,
-            'chartDates' => $chartDates,
-            'chartData' => $chartData,
-            'chartVolumes' => $chartVolumes,
+            'chartCandles' => $chartCandles,
         ]);
     }
 
     #[Route('/api/market/intraday', name: 'api_market_intraday', methods: ['GET'])]
-    public function intraday(Request $request, \App\Service\YahooHistoryService $yahoo): JsonResponse
+    public function intraday(Request $request, \App\Service\YahooHistoryService $yahoo, MarketCacheService $cacheService): JsonResponse
     {
         $symbol = strtoupper(trim((string) $request->query->get('symbol', '')));
         $period = (string) $request->query->get('period', '1d');
@@ -161,8 +166,25 @@ class MarketController extends AbstractController
         if (!preg_match('/^[A-Z0-9]{2,20}$/', $symbol) || !in_array($period, ['1d', '1w'], true)) {
             return $this->json(['status' => 'error', 'message' => 'Geçersiz istek.'], 400);
         }
+        if (!isset(($cacheService->read()['data'] ?? [])[$symbol])) {
+            return $this->json(['status' => 'error', 'message' => 'Bilinmeyen sembol.'], 404);
+        }
 
         return $this->json($yahoo->fetchIntraday($symbol, $period));
+    }
+
+    #[Route('/api/market/financials', name: 'api_market_financials', methods: ['GET'])]
+    public function financials(Request $request, \App\Service\YahooFundamentalsService $fundamentals, MarketCacheService $cacheService): JsonResponse
+    {
+        $symbol = strtoupper(trim((string) $request->query->get('symbol', '')));
+        if (!preg_match('/^[A-Z0-9]{2,20}$/', $symbol)) {
+            return $this->json(['status' => 'error', 'message' => 'Geçersiz istek.'], 400);
+        }
+        if (!isset(($cacheService->read()['data'] ?? [])[$symbol])) {
+            return $this->json(['status' => 'error', 'message' => 'Bilinmeyen sembol.'], 404);
+        }
+
+        return $this->json($fundamentals->quarterly($symbol));
     }
 
     #[Route('/api/market/poll', name: 'api_market_poll', methods: ['GET'])]

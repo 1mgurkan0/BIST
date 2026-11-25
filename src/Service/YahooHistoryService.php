@@ -13,13 +13,11 @@ class YahooHistoryService
     private const LONG_HISTORY_URL = 'https://query1.finance.yahoo.com/v8/finance/chart/%s?interval=1d&range=5y&events=history';
     private const INTRADAY_URL = 'https://query1.finance.yahoo.com/v8/finance/chart/%s?interval=%s&range=%s';
     private const INTRADAY_TTL = 120;
-    private const BATCH_HISTORY_URL = 'https://query1.finance.yahoo.com/v7/finance/spark?symbols=%s&range=1y&interval=1d';
-    private const MAX_BATCH_SIZE = 20;
+    private const INTRADAY_ERROR_TTL = 120;
     private const CACHE_TTL = 21600;
     private const LAST_SUCCESS_TTL = 604800;
     private const GLOBAL_BLOCK_KEY = 'yahoo.block.global';
     private const GLOBAL_BLOCK_DURATION = 180;
-
 
     public function __construct(
         private readonly HttpClientInterface $client,
@@ -29,7 +27,7 @@ class YahooHistoryService
     ) {}
 
     /**
-     * Toplu geçmiş: hisse başına chart endpoint'i (spark yalnızca kapanış döndürdüğü için bırakıldı).
+     * Toplu geçmiş: hisse başına chart endpoint'i (open/high/low/close/volume).
      *
      * @param string[] $symbols
      * @return array<string, array<string, mixed>>
@@ -103,7 +101,7 @@ class YahooHistoryService
     }
 
     /**
-     * Tek hisse için chart endpoint'i (open/high/low/close/volume). Kilit ve cache okuması çağıran tarafta.
+     * Tek hisse için chart endpoint'i. Kilit ve cache okuması çağıran tarafta.
      *
      * @return array<string, mixed>
      */
@@ -112,12 +110,7 @@ class YahooHistoryService
         try {
             $yahooSymbol = $symbol === 'USDTRY=X' ? $symbol : $symbol . '.IS';
             $response = $this->client->request('GET', sprintf(self::HISTORY_URL, rawurlencode($yahooSymbol)), [
-                'headers' => [
-                    'Accept' => 'application/json, text/plain, */*',
-                    'Accept-Language' => 'tr-TR,tr;q=0.9,en;q=0.8',
-                    'Referer' => 'https://finance.yahoo.com/',
-                    'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36',
-                ],
+                'headers' => $this->headers(),
                 'timeout' => 15,
             ]);
 
@@ -144,7 +137,7 @@ class YahooHistoryService
                 'fetchedAt' => (new \DateTimeImmutable())->format(\DateTimeInterface::ATOM),
                 'bars' => $bars,
             ];
-            $this->writeCache($this->cacheKey($symbol), $data, self::CACHE_TTL);
+            $this->writeCache($this->cacheKey($symbol), $data, $this->jitteredTtl());
             $this->writeCache($this->lastSuccessKey($symbol), $data, self::LAST_SUCCESS_TTL);
 
             return $this->result($symbol, $data, 'ok', 'api_batch');
@@ -159,102 +152,130 @@ class YahooHistoryService
     }
 
     /**
-     * @return array{
-     *   symbol: string,
-     *   status: string,
-     *   source: string,
-     *   httpStatus: int|null,
-     *   isStale: bool,
-     *   fetchedAt: string|null,
-     *   bars: array<int, array{date: string, open: float|null, high: float|null, low: float|null, close: float, volume: int|null}>
-     * }
-     */
-
-    /**
-     * Detay sayfası için 5 yıllık günlük geçmiş. Başarısızlıkta 1 yıllık fetch()'e düşer.
-     *
-     * @return array<string, mixed>
-     */
-    /**
-     * Gün içi grafik verisi. $period: '1d' (5 dk barlar) veya '1w' (30 dk barlar, son 5 işlem günü).
+     * Gün içi mum verisi. $period: '1d' (5 dk) veya '1w' (30 dk, son 5 işlem günü).
+     * Zaman damgaları borsa saat dilimine kaydırılmıştır (grafik UTC gösterir).
+     * Yahoo hata verirse son başarılı veri 'stale' işaretiyle döner; hata 2 dk cache'lenir.
      *
      * @return array<string, mixed>
      */
     public function fetchIntraday(string $symbol, string $period): array
     {
         $symbol = $this->normalizeSymbol($symbol);
-        [$interval, $range, $labelFormat] = $period === '1d'
-            ? ['5m', '1d', 'H:i']
-            : ['30m', '5d', 'd.m H:i'];
+        $period = $period === '1d' ? '1d' : '1w';
+        $suffix = $period . '.' . strtolower($symbol);
+        $key = 'yahoo.intraday.v2.' . $suffix;
+        $lastKey = 'yahoo.intraday.last.' . $suffix;
+        $errKey = 'yahoo.intraday.err.' . $suffix;
 
-        $key = 'yahoo.intraday.' . $period . '.' . strtolower($symbol);
         $cached = $this->readCache($key);
         if ($cached !== null) {
             return ['status' => 'ok'] + $cached;
         }
 
-        if ($this->isGloballyBlocked()) {
-            return ['status' => 'error', 'message' => 'Yahoo geçici olarak sınırladı, birkaç dakika sonra deneyin.'];
+        if ($this->readCache($errKey) !== null || $this->isGloballyBlocked()) {
+            return $this->intradayFallback($lastKey, 'Yahoo şu an yanıt vermiyor.');
         }
+
+        $result = $this->requestIntraday($symbol, $period);
+        if (isset($result['candles'])) {
+            $this->writeCache($key, $result, self::INTRADAY_TTL);
+            $this->writeCache($lastKey, $result, self::LAST_SUCCESS_TTL);
+
+            return ['status' => 'ok'] + $result;
+        }
+
+        $message = is_string($result['message'] ?? null) ? $result['message'] : 'Gün içi veri alınamadı.';
+        $this->writeCache($errKey, ['error' => $message], self::INTRADAY_ERROR_TTL);
+
+        return $this->intradayFallback($lastKey, $message);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function intradayFallback(string $lastKey, string $message): array
+    {
+        $last = $this->readCache($lastKey);
+        if ($last !== null) {
+            return ['status' => 'ok', 'stale' => true, 'message' => $message] + $last;
+        }
+
+        return ['status' => 'error', 'message' => $message];
+    }
+
+    /**
+     * @return array<string, mixed> candles dolu ya da yalnızca message
+     */
+    private function requestIntraday(string $symbol, string $period): array
+    {
+        [$interval, $range] = $period === '1d' ? ['5m', '1d'] : ['30m', '5d'];
 
         try {
             $response = $this->client->request('GET', sprintf(self::INTRADAY_URL, rawurlencode($symbol . '.IS'), $interval, $range), [
-                'headers' => [
-                    'Accept' => 'application/json, text/plain, */*',
-                    'Referer' => 'https://finance.yahoo.com/',
-                    'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36',
-                ],
+                'headers' => $this->headers(),
                 'timeout' => 15,
             ]);
 
             $httpStatus = $response->getStatusCode();
             if ($httpStatus === 429) {
                 $this->blockGlobally();
-                return ['status' => 'error', 'message' => 'Yahoo geçici olarak sınırladı.'];
+                return ['message' => 'Yahoo geçici olarak sınırladı.'];
             }
             if ($httpStatus !== 200) {
-                return ['status' => 'error', 'message' => 'Yahoo yanıt vermedi (' . $httpStatus . ').'];
+                return ['message' => 'Yahoo yanıt vermedi (' . $httpStatus . ').'];
             }
 
             $chart = $response->toArray(false)['chart']['result'][0] ?? null;
             if (!is_array($chart)) {
-                return ['status' => 'error', 'message' => 'Boş yanıt.'];
+                return ['message' => 'Boş yanıt.'];
             }
 
             $timestamps = is_array($chart['timestamp'] ?? null) ? $chart['timestamp'] : [];
             $quote = is_array($chart['indicators']['quote'][0] ?? null) ? $chart['indicators']['quote'][0] : [];
-            try {
-                $timezone = new \DateTimeZone((string) ($chart['meta']['exchangeTimezoneName'] ?? 'Europe/Istanbul'));
-            } catch (\Throwable) {
-                $timezone = new \DateTimeZone('Europe/Istanbul');
-            }
+            $offset = is_numeric($chart['meta']['gmtoffset'] ?? null) ? (int) $chart['meta']['gmtoffset'] : 10800;
 
-            $labels = [];
-            $prices = [];
-            $volumes = [];
+            $candles = [];
             foreach ($timestamps as $i => $ts) {
                 $close = $quote['close'][$i] ?? null;
                 if (!is_numeric($ts) || !is_numeric($close) || (float) $close <= 0) {
                     continue;
                 }
-                $labels[] = (new \DateTimeImmutable('@' . (int) $ts))->setTimezone($timezone)->format($labelFormat);
-                $prices[] = (float) $close;
-                $volumes[] = is_numeric($quote['volume'][$i] ?? null) ? (int) $quote['volume'][$i] : 0;
+                $close = (float) $close;
+                $time = (int) $ts + $offset;
+                $candles[$time] = [
+                    'time' => $time,
+                    'open' => $this->nullableFloat($quote['open'][$i] ?? null) ?? $close,
+                    'high' => $this->nullableFloat($quote['high'][$i] ?? null) ?? $close,
+                    'low' => $this->nullableFloat($quote['low'][$i] ?? null) ?? $close,
+                    'close' => $close,
+                    'volume' => is_numeric($quote['volume'][$i] ?? null) ? (int) $quote['volume'][$i] : 0,
+                ];
+            }
+            ksort($candles);
+            $candles = array_values($candles);
+
+            // Kapanış müzayedesinde oluşan sıfır hacimli son barı at
+            if ($candles !== [] && $candles[count($candles) - 1]['volume'] === 0) {
+                array_pop($candles);
             }
 
-            if (count($prices) < 2) {
-                return ['status' => 'error', 'message' => 'Gün içi veri yok (piyasa kapalı olabilir).'];
+            if (count($candles) < 2) {
+                return ['message' => 'Gün içi veri yok (piyasa kapalı olabilir).'];
             }
 
-            $data = ['labels' => $labels, 'prices' => $prices, 'volumes' => $volumes];
-            $this->writeCache($key, $data, self::INTRADAY_TTL);
-
-            return ['status' => 'ok'] + $data;
+            return ['candles' => $candles];
         } catch (\Throwable $e) {
             $this->logger->warning('Yahoo intraday request failed.', ['symbol' => $symbol, 'error' => $e->getMessage()]);
-            return ['status' => 'error', 'message' => 'Gün içi veri alınamadı.'];
+
+            return ['message' => 'Gün içi veri alınamadı.'];
         }
     }
+
+    /**
+     * Detay sayfası için 5 yıllık günlük geçmiş. Başarısızlıkta 1 yıllık fetch()'e düşer.
+     *
+     * @return array<string, mixed>
+     */
     public function fetchLong(string $symbol): array
     {
         $symbol = $this->normalizeSymbol($symbol);
@@ -276,12 +297,7 @@ class YahooHistoryService
 
         try {
             $response = $this->client->request('GET', sprintf(self::LONG_HISTORY_URL, rawurlencode($symbol . '.IS')), [
-                'headers' => [
-                    'Accept' => 'application/json, text/plain, */*',
-                    'Accept-Language' => 'tr-TR,tr;q=0.9,en;q=0.8',
-                    'Referer' => 'https://finance.yahoo.com/',
-                    'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36',
-                ],
+                'headers' => $this->headers(),
                 'timeout' => 20,
             ]);
 
@@ -304,7 +320,7 @@ class YahooHistoryService
                 'fetchedAt' => (new \DateTimeImmutable())->format(\DateTimeInterface::ATOM),
                 'bars' => $bars,
             ];
-            $this->writeCache($key, $data, self::CACHE_TTL);
+            $this->writeCache($key, $data, $this->jitteredTtl());
 
             return $this->result($symbol, $data, 'ok', 'api_long');
         } catch (\Throwable $e) {
@@ -319,6 +335,17 @@ class YahooHistoryService
         }
     }
 
+    /**
+     * @return array{
+     *   symbol: string,
+     *   status: string,
+     *   source: string,
+     *   httpStatus: int|null,
+     *   isStale: bool,
+     *   fetchedAt: string|null,
+     *   bars: array<int, array{date: string, open: float|null, high: float|null, low: float|null, close: float, volume: int|null}>
+     * }
+     */
     public function fetch(string $symbol): array
     {
         $symbol = $this->normalizeSymbol($symbol);
@@ -339,12 +366,7 @@ class YahooHistoryService
         try {
             $yahooSymbol = $symbol === 'USDTRY=X' ? $symbol : $symbol . '.IS';
             $response = $this->client->request('GET', sprintf(self::HISTORY_URL, rawurlencode($yahooSymbol)), [
-                'headers' => [
-                    'Accept' => 'application/json, text/plain, */*',
-                    'Accept-Language' => 'tr-TR,tr;q=0.9,en;q=0.8',
-                    'Referer' => 'https://finance.yahoo.com/',
-                    'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36',
-                ],
+                'headers' => $this->headers(),
                 'timeout' => 15,
             ]);
 
@@ -372,7 +394,7 @@ class YahooHistoryService
                 'fetchedAt' => (new \DateTimeImmutable())->format(\DateTimeInterface::ATOM),
                 'bars' => $bars,
             ];
-            $this->writeCache($this->cacheKey($symbol), $data, self::CACHE_TTL);
+            $this->writeCache($this->cacheKey($symbol), $data, $this->jitteredTtl());
             $this->writeCache($this->lastSuccessKey($symbol), $data, self::LAST_SUCCESS_TTL);
 
             return $this->result($symbol, $data, 'ok', 'api');
@@ -501,6 +523,25 @@ class YahooHistoryService
             $this->cache->save($item);
         } catch (\Throwable) {
         }
+    }
+
+    /** Tüm hisselerin aynı dakikada boşalmaması için TTL'e rastgele süre ekler. */
+    private function jitteredTtl(): int
+    {
+        return self::CACHE_TTL + random_int(0, 1800);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function headers(): array
+    {
+        return [
+            'Accept' => 'application/json, text/plain, */*',
+            'Accept-Language' => 'tr-TR,tr;q=0.9,en;q=0.8',
+            'Referer' => 'https://finance.yahoo.com/',
+            'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36',
+        ];
     }
 
     private function normalizeSymbol(string $symbol): string

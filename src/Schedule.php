@@ -30,7 +30,7 @@ class Schedule implements ScheduleProviderInterface
             ))
 
             ->add(RecurringMessage::cron(
-                '* 10-18 * * 1-5',
+                '*/3 10-18 * * 1-5', #Her dakika yerine 3 dakikada bir olarak değiştirildi !
                 new RunCommandMessage('app:market:fetch-bulk'),
                 'Europe/Istanbul'
             ))
