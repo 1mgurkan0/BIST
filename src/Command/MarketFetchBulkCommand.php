@@ -19,10 +19,14 @@ use Symfony\Component\Lock\LockFactory;
 
 #[AsCommand(
     name: 'app:market:fetch-bulk',
-    description: 'TradingView uzerinden 116 hisseyi ceker, teknik analizi gunceller ve cache e yazar.',
+    description: 'TradingView uzerinden tum BIST hisselerinin fiyatini ceker; cekirdek evren icin teknik analizi de gunceller ve cache e yazar.',
 )]
 class MarketFetchBulkCommand extends Command
 {
+    private const PRICE_CHUNK_SIZE = 100;
+    private const MIN_RETURN_RATIO = 0.9;
+    private const STALE_DROP_SECONDS = 14 * 86400;
+
     public function __construct(
         private readonly BistUniverseService $universeService,
         private readonly TradingViewMarketService $tradingViewService,
@@ -55,21 +59,37 @@ class MarketFetchBulkCommand extends Command
     private function runFetch(InputInterface $input, OutputInterface $output): int
     {
         $io = new SymfonyStyle($input, $output);
-        $symbols = $this->universeService->symbols();
+        $coreSymbols = $this->universeService->symbols();
 
-        if (empty($symbols)) {
+        if (empty($coreSymbols)) {
             $io->warning('Bist evreni bos!');
             return Command::FAILURE;
         }
 
-        $results = $this->tradingViewService->fetchBulkPrices($symbols);
+        $allSymbols = $this->universeService->allSymbols();
+        $coreSet = array_flip($coreSymbols);
+
+        // Fiyatlar 100'er sembollik parcalarla cekilir; bir parca dusse digerleri etkilenmez.
+        $results = [];
+        foreach (array_chunk($allSymbols, self::PRICE_CHUNK_SIZE) as $chunk) {
+            $results += $this->tradingViewService->fetchBulkPrices($chunk);
+        }
 
         if (empty($results)) {
             $io->error('Veri cekilemedi veya donus bos.');
             return Command::FAILURE;
         }
 
-        $historyMap = $this->historyService->fetchBatch($symbols);
+        if (count($results) < (int) floor(count($allSymbols) * self::MIN_RETURN_RATIO)) {
+            $io->warning(sprintf(
+                'TradingView %d sembolden yalnizca %d tanesini dondurdu.',
+                count($allSymbols),
+                count($results)
+            ));
+        }
+
+        // Yahoo gecmisi yalnizca cekirdek evren icin cekilir.
+        $historyMap = $this->historyService->fetchBatch($coreSymbols);
         $aiCacheFile = 'var/ai_log_cache.json';
         if (file_exists($aiCacheFile) && time() - filemtime($aiCacheFile) < 3600) {
             $aiLogs = json_decode(file_get_contents($aiCacheFile), true) ?? [];
@@ -106,16 +126,35 @@ class MarketFetchBulkCommand extends Command
         $oldCache = $this->cacheService->read()['data'] ?? [];
         $cacheData = $oldCache;
 
+        // Bu turda gelmeyen ve uzun suredir guncellenmeyen kayitlari temizle (delist, yanlis sembol vb.).
+        $staleBefore = time() - self::STALE_DROP_SECONDS;
+        foreach ($cacheData as $cachedSymbol => $cachedRow) {
+            if (!isset($results[$cachedSymbol]) && (int) ($cachedRow['updated_at'] ?? 0) < $staleBefore) {
+                unset($cacheData[$cachedSymbol]);
+            }
+        }
+
+        $now = new \DateTimeImmutable('now', new \DateTimeZone('Europe/Istanbul'));
+        $isWeekday = (int) $now->format('N') <= 5;
+        $today = $now->format('Y-m-d');
+
         $count = 0;
+        $lightCount = 0;
 
         foreach ($results as $symbol => $data) {
             try {
                 $previousClose = $data['price'] / (1 + ($data['change'] / 100));
+
+                // Cekirdek disi hisse: yalnizca fiyat, hacim ve performans. Gecmis/teknik veri sayfa acilinca yuklenir.
+                if (!isset($coreSet[$symbol])) {
+                    $cacheData[$symbol] = $this->lightRecord($symbol, $data, $previousClose);
+                    $lightCount++;
+                    continue;
+                }
+
                 $bars = $historyMap[$symbol]['bars'] ?? [];
 
-                $isWeekday = (int) (new \DateTimeImmutable('now', new \DateTimeZone('Europe/Istanbul')))->format('N') <= 5;
                 if (!empty($bars) && $isWeekday) {
-                    $today = (new \DateTimeImmutable('now', new \DateTimeZone('Europe/Istanbul')))->format('Y-m-d');
                     $price = (float) $data['price'];
 
                     $todayBar = null;
@@ -179,8 +218,45 @@ class MarketFetchBulkCommand extends Command
         }
 
         $this->cacheService->writeAtomic($cacheData);
-        $io->success(sprintf('%d adet sembol basariyla JSON cache guncellendi.', $count));
+        $io->success(sprintf(
+            '%d sembol guncellendi (%d tam analiz, %d yalniz fiyat).',
+            $count + $lightCount,
+            $count,
+            $lightCount
+        ));
 
         return Command::SUCCESS;
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>
+     */
+    private function lightRecord(string $symbol, array $data, float $previousClose): array
+    {
+        $hasVolume = isset($data['volume'], $data['avg_vol_10d']) && $data['avg_vol_10d'] > 0;
+
+        return [
+            'symbol' => $symbol,
+            'price' => $data['price'],
+            'change_percent' => $data['change'],
+            'previous_close' => $previousClose,
+            'open' => $data['open'] ?? null,
+            'high' => $data['high'] ?? null,
+            'low' => $data['low'] ?? null,
+            'volume' => $data['volume'] ?? null,
+            'avg_volume_10d' => $data['avg_vol_10d'] ?? null,
+            'perf' => $data['perf'] ?? null,
+            'volume_ratio' => $hasVolume ? round($data['volume'] / $data['avg_vol_10d'], 2) : null,
+            'rsi' => null,
+            'macd_signal' => null,
+            'macd_hist' => null,
+            'sma50' => null,
+            'sma200' => null,
+            'technical' => ['status' => 'not_loaded'],
+            'bam_score' => null,
+            'ai_log' => null,
+            'updated_at' => time(),
+        ];
     }
 }
