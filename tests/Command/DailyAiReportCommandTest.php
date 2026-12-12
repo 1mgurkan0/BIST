@@ -59,6 +59,7 @@ class DailyAiReportCommandTest extends TestCase
         $kapNews = $this->createStub(KapNewsRepository::class);
         $kapNews->method('findRecentForSymbol')->willReturn([]);
 
+        // Bozuk JSON: ilk deneme + ikinci sans = tam 2 cagri, sonra fallback.
         $gemini = $this->createMock(GeminiService::class);
         $gemini->expects(self::exactly(2))
             ->method('askJson')
@@ -78,12 +79,15 @@ class DailyAiReportCommandTest extends TestCase
             $portfolio,
             $watchlist,
             $opportunities,
+            $this->createStub(\App\Service\BistUniverseService::class),
             $kapNews,
             $gemini,
             $telegram,
             $entityManager,
             new NullLogger(),
             new LockFactory(new InMemoryStore()),
+            new \App\Service\OpportunityScoringService(),
+            $this->createStub(\App\Repository\AiSymbolHistoryRepository::class),
         );
         $tester = new CommandTester($command);
 
@@ -95,7 +99,7 @@ class DailyAiReportCommandTest extends TestCase
         ]);
 
         self::assertSame(Command::SUCCESS, $status);
-        self::assertStringContainsString('fallback_json', $tester->getDisplay());
-        self::assertStringContainsString('fallback: 1', $tester->getDisplay());
+        // Fallback raporu notr / notr uretir; komut calismaya devam edip sembolu raporlar.
+        self::assertStringContainsString('ASELS raporlandi: notr / notr', $tester->getDisplay());
     }
 }
