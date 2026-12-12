@@ -97,8 +97,8 @@
                                                 {% set yuzde = st.previous_close > 0 ? (degisim / st.previous_close) * 100 : 0 %}
                                                 {% set text_renk = degisim > 0 ? 'text-success' : (degisim < 0 ? 'text-danger' : 'text-secondary') %}
                                                 {% set ikon = degisim > 0 ? '▲' : (degisim < 0 ? '▼' : '▬') %}
-                                                
-                                                <tr class="border-bottom border-secondary border-opacity-25" style="cursor: pointer;" onclick="window.location='{{ path('app_stock_detail', {'symbol': st.symbol}) }}'">
+
+                                                <tr class="border-bottom border-secondary border-opacity-25" style="cursor: pointer;" onclick="window.open('{{ path('app_stock_detail', {'symbol': st.symbol}) }}', '_blank', 'noopener,noreferrer')">
                                                     <td class="py-1 px-2 fs-7 fw-bold text-light">
                                                         {{ st.symbol }}
                                                     </td>

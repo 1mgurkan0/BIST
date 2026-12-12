@@ -2,7 +2,7 @@
 
 {% block title %}{{ stock.symbol }} Hisse Fiyatı ve AI Analizi - BAM Terminal
 {% endblock %}
-{% block meta_description %}{{ stock.symbol }} hissesi için güncel BAM skoru, canlı fiyatı, MACD ve RSI değerleri ile yapay zeka analiz raporu.
+{% block meta_description %}{{ stock.symbol }} hissesi için canlı fiyat, teknik göstergeler, oranlar, mali tablolar ve KAP haberleri.
 {% endblock %}
 
 {% block content %}
@@ -74,26 +74,67 @@
                     </div>
 
                     <div class="row g-0 border-bottom border-secondary" style="background-color: #1e293b;">
-                        <div class="col-6 col-md-3 p-3 text-center border-end border-bottom border-md-bottom-0 border-secondary">
-                            <small class="text-secondary fw-bold tracking-widest d-block mb-1">BAM SKORU</small>
-                            {% set score_bg = stock.bam_score >= 70 ? 'text-success' : (stock.bam_score >= 50 ? 'text-warning' : 'text-danger') %}
-                            <span class="fs-4 fw-bold font-monospace {{ score_bg }}" id="bamScoreVal">{{ stock.bam_score }} / 100</span>
-                        </div>
-                        <div class="col-6 col-md-3 p-3 text-center border-end-md border-bottom border-md-bottom-0 border-secondary">
+                        <div class="col-4 p-3 text-center border-end border-secondary">
                             <small class="text-secondary fw-bold tracking-widest d-block mb-1">RSI (14)</small>
                             {% set rsi_renk = stock.rsi is not null ? (stock.rsi > 70 ? 'text-danger' : (stock.rsi < 30 ? 'text-success' : 'text-warning')) : 'text-secondary' %}
                             <span class="fs-4 fw-bold font-monospace {{ rsi_renk }}" id="rsiVal">{{ stock.rsi ? stock.rsi|number_format(1, ',', '.') : '-' }}</span>
                         </div>
-                        <div class="col-6 col-md-3 p-3 text-center border-end border-secondary">
+                        <div class="col-4 p-3 text-center border-end border-secondary">
                             <small class="text-secondary fw-bold tracking-widest d-block mb-1">MACD</small>
-                            {% set macd_text = stock.macd_hist is not null ? (stock.macd_hist > 0 ? 'AL' : 'SAT') : '-' %}
-                            {% set macd_col = stock.macd_hist is not null ? (stock.macd_hist > 0 ? 'text-success' : 'text-danger') : 'text-secondary' %}
+                            {% set macd_text = stock.macd_hist is not null ? (stock.macd_hist > 0 ? 'Pozitif' : (stock.macd_hist < 0 ? 'Negatif' : 'Nötr')) : '-' %}
+                            {% set macd_col = stock.macd_hist is not null ? (stock.macd_hist > 0 ? 'text-success' : (stock.macd_hist < 0 ? 'text-danger' : 'text-secondary')) : 'text-secondary' %}
                             <span class="fs-4 fw-bold font-monospace {{ macd_col }}" id="macdVal">{{ macd_text }}</span>
                         </div>
-                        <div class="col-6 col-md-3 p-3 text-center border-secondary">
+                        <div class="col-4 p-3 text-center border-secondary">
                             <small class="text-secondary fw-bold tracking-widest d-block mb-1">ÖNC. KAPANIŞ</small>
                             <span class="fs-4 fw-bold font-monospace text-light">{{ stock.previous_close|number_format(2, ',', '.') }}</span>
                         </div>
+                    </div>
+                    {% set lv = stock.technical.levels|default({}) %}
+                    {% set hi52s = lv.high52w|default(null) %}
+                    {% set lo52s = lv.low52w|default(null) %}
+                    {% set vol = stock.volume|default(null) %}
+                    {% set mcap = fundamentals.market_cap|default(null) %}
+                    {% set sOpen = stock.open|default(null) ? stock.open|number_format(2, ',', '.') : '-' %}
+                    {% set sHigh = stock.high|default(null) ? stock.high|number_format(2, ',', '.') : '-' %}
+                    {% set sLow = stock.low|default(null) ? stock.low|number_format(2, ',', '.') : '-' %}
+                    {% set sVol = vol ? (vol >= 1000000 ? (vol / 1000000)|number_format(2, ',', '.') ~ ' Mn' : (vol / 1000)|number_format(1, ',', '.') ~ ' B') : '-' %}
+                    {% set sRange = lo52s and hi52s ? lo52s|number_format(2, ',', '.') ~ ' - ' ~ hi52s|number_format(2, ',', '.') : '-' %}
+                    {% set sMcap = mcap ? (mcap / 1000000000)|number_format(2, ',', '.') ~ ' Mr ₺' : '-' %}
+                    {% set stripItems = [
+                        {'id': 'stripOpen', 'label': 'AÇILIŞ', 'value': sOpen},
+                        {'id': 'stripHigh', 'label': 'GÜN YÜKSEK', 'value': sHigh},
+                        {'id': 'stripLow', 'label': 'GÜN DÜŞÜK', 'value': sLow},
+                        {'id': 'stripVol', 'label': 'HACİM (ADET)', 'value': sVol},
+                        {'id': 'stripRange', 'label': '52H ARALIK', 'value': sRange},
+                        {'id': 'stripMcap', 'label': 'PİYASA DEĞERİ', 'value': sMcap}
+                    ] %}
+                    <div class="row g-0 border-bottom border-secondary" style="background-color: #172033;">
+                        {% for it in stripItems %}
+                            <div class="col-4 col-md-2 p-2 text-center {{ not loop.last ? 'border-end border-secondary' : '' }}">
+                                <small class="text-secondary fw-bold tracking-widest d-block" style="font-size: .68rem;">{{ it.label }}</small>
+                                <span class="fw-bold font-monospace text-light" id="{{ it.id }}">{{ it.value }}</span>
+                            </div>
+                        {% endfor %}
+                    </div>
+
+                    {% set perf = stock.perf|default({}) %}
+                    {% set perfItems = [
+                        ['1 HAFTA', perf['1w']|default(null)],
+                        ['1 AY', perf['1m']|default(null)],
+                        ['3 AY', perf['3m']|default(null)],
+                        ['6 AY', perf['6m']|default(null)],
+                        ['YILBAŞINDAN', perf['ytd']|default(null)],
+                        ['1 YIL', perf['1y']|default(null)]
+                    ] %}
+                    <div class="row g-0" style="background-color: #0f1a2b;">
+                        {% for pit in perfItems %}
+                            {% set pval = pit[1] %}
+                            <div class="col-4 col-md-2 p-2 text-center {{ not loop.last ? 'border-end border-secondary' : '' }}">
+                                <small class="text-secondary fw-bold tracking-widest d-block" style="font-size: .68rem;">{{ pit[0] }}</small>
+                                <span class="fw-bold font-monospace {{ pval is null ? 'text-secondary' : (pval > 0 ? 'text-success' : (pval < 0 ? 'text-danger' : 'text-light')) }}">{{ pval is null ? '-' : ((pval > 0 ? '+%' : (pval < 0 ? '-%' : '%')) ~ pval|abs|number_format(2, ',', '.')) }}</span>
+                            </div>
+                        {% endfor %}
                     </div>
                 </div>
 
@@ -121,8 +162,10 @@
                             <button type="button" class="btn btn-outline-secondary tf-btn" data-range="max" onclick="setRange('max')">Tümü</button>
                         </div>
                         <div class="d-flex align-items-center gap-3 flex-wrap">
-                            <label class="sma-toggle"><input type="checkbox" id="toggleSma20"> <span style="color:#f59e0b">●</span> SMA20</label>
-                            <label class="sma-toggle"><input type="checkbox" id="toggleSma50"> <span style="color:#38bdf8">●</span> SMA50</label>
+                            <div class="d-flex align-items-center gap-3" id="smaToggles">
+                                <label class="sma-toggle"><input type="checkbox" id="toggleSma20"> <span style="color:#f59e0b">●</span> SMA20</label>
+                                <label class="sma-toggle"><input type="checkbox" id="toggleSma50"> <span style="color:#38bdf8">●</span> SMA50</label>
+                            </div>
                             <div class="btn-group btn-group-sm" role="group" aria-label="Grafik türü">
                                 <button type="button" class="btn btn-outline-secondary type-btn active" data-type="candle" onclick="setType('candle')">Mum</button>
                                 <button type="button" class="btn btn-outline-secondary type-btn" data-type="area" onclick="setType('area')">Çizgi</button>
@@ -160,6 +203,39 @@
 
             <!-- SEKME 2: TEKNİK ANALİZ -->
             <div class="tab-pane fade" id="teknik" role="tabpanel" aria-labelledby="teknik-tab">
+                {% set tech = stock.technical|default({}) %}
+                {% set sig = tech.signals|default(null) %}
+                {% if sig %}
+                    <div class="card-custom p-0 rounded-4 overflow-hidden border-secondary shadow-lg mb-4" style="background-color: #111827;">
+                        <div class="p-3 border-bottom border-secondary bg-dark">
+                            <h5 class="fw-bold text-light mb-0">
+                                <i class="bi bi-speedometer2 text-warning me-2"></i>Teknik Özet
+                            </h5>
+                        </div>
+                        <div class="row g-0">
+                            {% for grp in [
+                                {'title': 'OSİLATÖRLER', 'd': sig.summary.oscillators},
+                                {'title': 'HAREKETLİ ORTALAMALAR', 'd': sig.summary.movingAverages},
+                                {'title': 'GENEL', 'd': sig.summary.overall}
+                            ] %}
+                                {% set lbl = grp.d.label %}
+                                <div class="col-12 col-md-4 p-3 text-center {{ not loop.last ? 'border-end border-secondary' : '' }}">
+                                    <small class="text-secondary fw-bold tracking-widest d-block mb-1">{{ grp.title }}</small>
+                                    <span class="fs-4 fw-bold font-monospace {{ lbl == 'Pozitif' ? 'text-success' : (lbl == 'Negatif' ? 'text-danger' : 'text-warning') }}">{{ lbl }}</span>
+                                    <div class="small text-secondary mt-1">
+                                        Pozitif <span class="text-success fw-bold">{{ grp.d.pozitif }}</span> ·
+                                        Nötr <span class="text-light fw-bold">{{ grp.d.notr }}</span> ·
+                                        Negatif <span class="text-danger fw-bold">{{ grp.d.negatif }}</span>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                        <div class="px-3 py-2 border-top border-secondary small text-secondary">
+                            Sinyaller standart eşiklere göre mekanik hesaplanır; yatırım tavsiyesi değildir.
+                        </div>
+                    </div>
+                {% endif %}
+
                 <div class="card-custom p-0 rounded-4 overflow-hidden border-secondary shadow-lg mb-4" style="background-color: #111827;">
                     <div class="p-3 border-bottom border-secondary bg-dark">
                         <h5 class="fw-bold text-light mb-0">
@@ -206,50 +282,80 @@
                     </div>
                 </div>
 
-                {% set tech = stock.technical|default({}) %}
-                {% set sma10 = tech.sma10|default(null) %}
-                {% set stoch5 = tech.stochastic5|default(null) %}
-                {% set cci14 = tech.cci14|default(null) %}
-                {% set ema20 = tech.ema20|default(null) %}
-                {% set ema50 = tech.ema50|default(null) %}
                 {% set bbUpper = tech.bollinger.upper|default(null) %}
                 {% set bbMiddle = tech.bollinger.middle|default(null) %}
                 {% set bbLower = tech.bollinger.lower|default(null) %}
                 {% set bbPctB = tech.bollinger.percentB|default(null) %}
+                {% set atr14 = tech.atr14|default(null) %}
+                {% set atrPct = tech.atrPct|default(null) %}
+
+                {% if sig %}
+                    <div class="card-custom p-0 rounded-4 overflow-hidden border-secondary shadow-lg mb-4" style="background-color: #111827;">
+                        <div class="p-3 border-bottom border-secondary bg-dark">
+                            <h5 class="fw-bold text-light mb-0"><i class="bi bi-sliders text-warning me-2"></i>Osilatörler</h5>
+                        </div>
+                        <div class="p-3">
+                            <div class="table-responsive">
+                                <table class="table table-sm align-middle mb-0" style="--bs-table-bg: transparent; --bs-table-color: #f8fafc; --bs-table-border-color: rgba(148,163,184,.14);">
+                                    <tbody>
+                                    {% for o in sig.oscillators %}
+                                        <tr>
+                                            <td class="text-secondary text-nowrap">{{ o.name }}</td>
+                                            <td class="text-end font-monospace">{{ o.value is not null ? o.value|number_format(2, ',', '.') : '-' }}</td>
+                                            <td class="text-end text-nowrap">
+                                                {% if o.signal %}
+                                                    <span class="badge {{ o.signal == 'pozitif' ? 'bg-success' : (o.signal == 'negatif' ? 'bg-danger' : 'bg-secondary') }}">{{ o.signal == 'pozitif' ? 'Pozitif' : (o.signal == 'negatif' ? 'Negatif' : 'Nötr') }}</span>
+                                                    <small class="text-secondary ms-1">{{ o.label }}</small>
+                                                {% else %}
+                                                    <span class="text-secondary">-</span>
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card-custom p-0 rounded-4 overflow-hidden border-secondary shadow-lg mb-4" style="background-color: #111827;">
+                        <div class="p-3 border-bottom border-secondary bg-dark">
+                            <h5 class="fw-bold text-light mb-0"><i class="bi bi-graph-up text-warning me-2"></i>Hareketli Ortalamalar</h5>
+                        </div>
+                        <div class="p-3">
+                            <div class="table-responsive">
+                                <table class="table table-sm align-middle mb-0" style="--bs-table-bg: transparent; --bs-table-color: #f8fafc; --bs-table-border-color: rgba(148,163,184,.14);">
+                                    <tbody>
+                                    {% for m in sig.movingAverages %}
+                                        <tr>
+                                            <td class="text-secondary text-nowrap">{{ m.name }}</td>
+                                            <td class="text-end font-monospace">{{ m.value is not null ? m.value|number_format(2, ',', '.') : '-' }}</td>
+                                            <td class="text-end text-nowrap">
+                                                {% if m.signal %}
+                                                    <span class="badge {{ m.signal == 'pozitif' ? 'bg-success' : (m.signal == 'negatif' ? 'bg-danger' : 'bg-secondary') }}">{{ m.signal == 'pozitif' ? 'Pozitif' : (m.signal == 'negatif' ? 'Negatif' : 'Nötr') }}</span>
+                                                    <small class="text-secondary ms-1">{{ m.label }}</small>
+                                                {% else %}
+                                                    <span class="text-secondary">-</span>
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                {% else %}
+                    <div class="small text-secondary mb-4 px-1">
+                        <i class="bi bi-hourglass-split me-1"></i>Osilatör ve hareketli ortalama sinyalleri bir sonraki veri güncellemesinde hesaplanır.
+                    </div>
+                {% endif %}
 
                 <div class="card-custom p-0 rounded-4 overflow-hidden border-secondary shadow-lg mb-4" style="background-color: #111827;">
                     <div class="p-3 border-bottom border-secondary bg-dark">
-                        <h5 class="fw-bold text-light mb-0">İlave Göstergeler</h5>
+                        <h5 class="fw-bold text-light mb-0">Bollinger Bantları (20, 2σ) ve ATR</h5>
                     </div>
                     <div class="row g-0">
-                        <div class="col-4 p-3 text-center border-end border-secondary">
-                            <small class="text-secondary fw-bold tracking-widest d-block mb-1">MA (10)</small>
-                            <span class="fs-5 fw-bold font-monospace text-light">{{ sma10 is not null ? sma10|number_format(2, ',', '.') : '-' }}</span>
-                        </div>
-                        <div class="col-4 p-3 text-center border-end border-secondary">
-                            <small class="text-secondary fw-bold tracking-widest d-block mb-1">STOCHASTIC (5)</small>
-                            <span class="fs-5 fw-bold font-monospace text-light">{{ stoch5 is not null ? stoch5|number_format(1, ',', '.') : '-' }}</span>
-                        </div>
-                        <div class="col-4 p-3 text-center border-secondary">
-                            <small class="text-secondary fw-bold tracking-widest d-block mb-1">CCI (14)</small>
-                            <span class="fs-5 fw-bold font-monospace text-light">{{ cci14 is not null ? cci14|number_format(1, ',', '.') : '-' }}</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="card-custom p-0 rounded-4 overflow-hidden border-secondary shadow-lg mb-4" style="background-color: #111827;">
-                    <div class="p-3 border-bottom border-secondary bg-dark">
-                        <h5 class="fw-bold text-light mb-0">Üstel Ortalamalar ve Bollinger (20, 2σ)</h5>
-                    </div>
-                    <div class="row g-0">
-                        <div class="col-6 col-md-4 col-lg-2 p-3 text-center border-end border-bottom border-secondary">
-                            <small class="text-secondary fw-bold tracking-widest d-block mb-1">EMA20</small>
-                            <span class="fs-5 fw-bold font-monospace text-light">{{ ema20 is not null ? ema20|number_format(2, ',', '.') : '-' }}</span>
-                        </div>
-                        <div class="col-6 col-md-4 col-lg-2 p-3 text-center border-end border-bottom border-secondary">
-                            <small class="text-secondary fw-bold tracking-widest d-block mb-1">EMA50</small>
-                            <span class="fs-5 fw-bold font-monospace text-light">{{ ema50 is not null ? ema50|number_format(2, ',', '.') : '-' }}</span>
-                        </div>
                         <div class="col-6 col-md-4 col-lg-2 p-3 text-center border-end border-bottom border-secondary">
                             <small class="text-secondary fw-bold tracking-widest d-block mb-1">BB ÜST</small>
                             <span class="fs-5 fw-bold font-monospace text-light">{{ bbUpper is not null ? bbUpper|number_format(2, ',', '.') : '-' }}</span>
@@ -262,47 +368,153 @@
                             <small class="text-secondary fw-bold tracking-widest d-block mb-1">BB ALT</small>
                             <span class="fs-5 fw-bold font-monospace text-light">{{ bbLower is not null ? bbLower|number_format(2, ',', '.') : '-' }}</span>
                         </div>
-                        <div class="col-6 col-md-4 col-lg-2 p-3 text-center border-bottom border-secondary">
+                        <div class="col-6 col-md-4 col-lg-2 p-3 text-center border-end border-bottom border-secondary">
                             <small class="text-secondary fw-bold tracking-widest d-block mb-1">%B</small>
                             <span class="fs-5 fw-bold font-monospace text-light">{{ bbPctB is not null ? bbPctB|number_format(2, ',', '.') : '-' }}</span>
                         </div>
+                        <div class="col-6 col-md-4 col-lg-2 p-3 text-center border-end border-bottom border-secondary">
+                            <small class="text-secondary fw-bold tracking-widest d-block mb-1">ATR (14)</small>
+                            <span class="fs-5 fw-bold font-monospace text-light">{{ atr14 is not null ? atr14|number_format(2, ',', '.') : '-' }}</span>
+                        </div>
+                        <div class="col-6 col-md-4 col-lg-2 p-3 text-center border-bottom border-secondary">
+                            <small class="text-secondary fw-bold tracking-widest d-block mb-1">ATR / FİYAT</small>
+                            <span class="fs-5 fw-bold font-monospace text-light">{{ atrPct is not null ? '%' ~ atrPct|number_format(2, ',', '.') : '-' }}</span>
+                        </div>
                     </div>
                 </div>
+
+                {% set pvt = tech.pivots|default(null) %}
+                {% if pvt %}
+                    <div class="card-custom p-0 rounded-4 overflow-hidden border-secondary shadow-lg mb-4" style="background-color: #111827;">
+                        <div class="p-3 border-bottom border-secondary bg-dark">
+                            <h5 class="fw-bold text-light mb-0"><i class="bi bi-distribute-vertical text-warning me-2"></i>Klasik Pivot Noktaları</h5>
+                        </div>
+                        <div class="p-3">
+                            <div class="table-responsive">
+                                <table class="table table-sm text-center align-middle mb-2" style="--bs-table-bg: transparent; --bs-table-color: #f8fafc; --bs-table-border-color: rgba(148,163,184,.14);">
+                                    <thead>
+                                    <tr class="small fw-bold">
+                                        <th class="text-danger">R3</th>
+                                        <th class="text-danger">R2</th>
+                                        <th class="text-danger">R1</th>
+                                        <th class="text-warning">PP</th>
+                                        <th class="text-success">S1</th>
+                                        <th class="text-success">S2</th>
+                                        <th class="text-success">S3</th>
+                                    </tr>
+                                    </thead>
+                                    <tbody>
+                                    <tr class="font-monospace">
+                                        <td>{{ pvt.r3 is not null ? pvt.r3|number_format(2, ',', '.') : '-' }}</td>
+                                        <td>{{ pvt.r2 is not null ? pvt.r2|number_format(2, ',', '.') : '-' }}</td>
+                                        <td>{{ pvt.r1 is not null ? pvt.r1|number_format(2, ',', '.') : '-' }}</td>
+                                        <td>{{ pvt.p is not null ? pvt.p|number_format(2, ',', '.') : '-' }}</td>
+                                        <td>{{ pvt.s1 is not null ? pvt.s1|number_format(2, ',', '.') : '-' }}</td>
+                                        <td>{{ pvt.s2 is not null ? pvt.s2|number_format(2, ',', '.') : '-' }}</td>
+                                        <td>{{ pvt.s3 is not null ? pvt.s3|number_format(2, ',', '.') : '-' }}</td>
+                                    </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="small text-secondary">
+                                {% if pvt.basisDate %}{{ pvt.basisDate }} günü yüksek, düşük ve kapanış değerlerinden hesaplanır.{% else %}Bir önceki günün yüksek, düşük ve kapanış değerlerinden hesaplanır.{% endif %}
+                            </div>
+                        </div>
+                    </div>
+                {% endif %}
             </div>
 
             <!-- SEKME 3: ORANLAR -->
             <div class="tab-pane fade" id="oranlar" role="tabpanel" aria-labelledby="oranlar-tab">
-                <div class="card-custom p-4 shadow-sm border-secondary mb-4" style="background-color: #111827;">
-                    <h4 class="fw-bold text-light mb-3 border-bottom border-secondary pb-2">
-                        <i class="bi bi-calculator text-warning me-2"></i>Değerleme Oranları
-                    </h4>
-                    <div class="row g-3 text-center">
-                        <div class="col-6 col-md-4 mb-3">
-                            <small class="text-secondary fw-bold tracking-widest d-block">F/K ORANI</small>
-                            <span class="fs-5 fw-bold font-monospace text-light">{{ fundamentals.pe_ratio|default(null) ? fundamentals.pe_ratio|number_format(2, ',', '.') : '-' }}</span>
-                        </div>
-                        <div class="col-6 col-md-4 mb-3">
-                            <small class="text-secondary fw-bold tracking-widest d-block">PD/DD</small>
-                            <span class="fs-5 fw-bold font-monospace text-light">{{ fundamentals.price_to_book|default(null) ? fundamentals.price_to_book|number_format(2, ',', '.') : '-' }}</span>
-                        </div>
-                        <div class="col-6 col-md-4 mb-3">
-                            <small class="text-secondary fw-bold tracking-widest d-block">BETA</small>
-                            <span class="fs-5 fw-bold font-monospace text-light">{{ fundamentals.beta|default(null) ? fundamentals.beta|number_format(2, ',', '.') : '-' }}</span>
-                        </div>
-                        <div class="col-6 col-md-4 mb-3">
-                            <small class="text-secondary fw-bold tracking-widest d-block">HALKA AÇIKLIK</small>
-                            <span class="fs-5 fw-bold font-monospace text-light">{{ fundamentals.float_shares|default(null) and fundamentals.shares|default(null) ? '%' ~ ((fundamentals.float_shares / fundamentals.shares) * 100)|number_format(2, ',', '.') : '-' }}</span>
-                        </div>
-                        <div class="col-6 col-md-4 mb-3">
-                            <small class="text-secondary fw-bold tracking-widest d-block">BIST-100 AĞIRLIĞI</small>
-                            <span class="fs-5 fw-bold font-monospace text-light">{{ fundamentals.bist100_weight|default(null) ? '%' ~ fundamentals.bist100_weight|number_format(2, ',', '.') : '-' }}</span>
-                        </div>
-                        <div class="col-6 col-md-4 mb-3">
-                            <small class="text-secondary fw-bold tracking-widest d-block">DİBE UZAKLIK (52H)</small>
-                            {% set low52 = stock.technical.levels.low52w|default(null) %}
-                            <span class="fs-5 fw-bold font-monospace text-light">{{ low52 and stock.price ? '%' ~ (((stock.price - low52) / low52) * 100)|number_format(1, ',', '.') : '-' }}</span>
+                {% set f = fundamentals|default({}) %}
+                {% set isBank = f.is_bank|default(false) %}
+                {% set pe = f.pe_ratio|default(null) %}
+                {% set pb = f.price_to_book|default(null) %}
+                {% set ps = f.ps_ratio|default(null) %}
+                {% set evEbitda = f.ev_ebitda|default(null) %}
+                {% set roe = f.roe|default(null) %}
+                {% if roe is null and pe is not null and pb is not null and pe > 0 %}
+                    {% set roe = (pb / pe) * 100 %}
+                {% endif %}
+                {% set roa = f.roa|default(null) %}
+                {% set nm = f.net_margin|default(null) %}
+                {% set dy = f.dividend_yield|default(null) %}
+                {% set beta = f.beta|default(null) %}
+                {% set cr = f.current_ratio|default(null) %}
+                {% set bist100 = f.bist100_weight|default(null) %}
+                {% set high52 = stock.technical.levels.high52w|default(f.high_52w|default(null)) %}
+                {% set low52 = stock.technical.levels.low52w|default(f.low_52w|default(null)) %}
+                {% set ind = f.industry_stats|default(null) %}
+                {% set hPe = (ind and ind.pe is not null) ? 'Sektör medyanı: ' ~ ind.pe|number_format(2, ',', '.') : null %}
+                {% set hPb = (ind and ind.pb is not null) ? 'Sektör medyanı: ' ~ ind.pb|number_format(2, ',', '.') : null %}
+                {% set hRoe = (ind and ind.roe is not null) ? 'Sektör medyanı: %' ~ ind.roe|number_format(1, ',', '.') : null %}
+                {% set hDy = (ind and ind.dy is not null) ? 'Sektör medyanı: %' ~ ind.dy|number_format(2, ',', '.') : null %}
+
+                {% set vPe = pe is not null ? pe|number_format(2, ',', '.') : '-' %}
+                {% set vPb = pb is not null ? pb|number_format(2, ',', '.') : '-' %}
+                {% set vPs = (isBank or ps is null) ? '-' : ps|number_format(2, ',', '.') %}
+                {% set vEv = (isBank or evEbitda is null) ? '-' : evEbitda|number_format(2, ',', '.') %}
+                {% set vRoe = roe is not null ? '%' ~ roe|number_format(1, ',', '.') : '-' %}
+                {% set vRoa = roa is not null ? '%' ~ roa|number_format(1, ',', '.') : '-' %}
+                {% set vNm = nm is not null ? '%' ~ nm|number_format(1, ',', '.') : '-' %}
+                {% set vDy = dy is not null ? '%' ~ dy|number_format(2, ',', '.') : '-' %}
+                {% set vBeta = beta is not null ? beta|number_format(2, ',', '.') : '-' %}
+                {% set vHalka = f.float_shares|default(null) and f.shares|default(null) ? '%' ~ ((f.float_shares / f.shares) * 100)|number_format(2, ',', '.') : '-' %}
+                {% set vBist = bist100 ? '%' ~ bist100|number_format(2, ',', '.') : '-' %}
+                {% set vCr = (isBank or cr is null) ? '-' : cr|number_format(2, ',', '.') %}
+                {% set vHigh = high52 ? high52|number_format(2, ',', '.') ~ ' ₺' : '-' %}
+                {% set vLow = low52 ? low52|number_format(2, ',', '.') ~ ' ₺' : '-' %}
+                {% set vDibe = low52 and stock.price ? '%' ~ (((stock.price - low52) / low52) * 100)|number_format(1, ',', '.') : '-' %}
+                {% set vZirve = high52 and stock.price ? '%' ~ (((high52 - stock.price) / high52) * 100)|number_format(1, ',', '.') : '-' %}
+
+                {% set ratioGroups = [
+                    {'title': 'Değerleme', 'icon': 'bi-calculator', 'rows': [
+                        {'label': 'F/K ORANI', 'value': vPe, 'hint': hPe},
+                        {'label': 'PD/DD', 'value': vPb, 'hint': hPb},
+                        {'label': 'F/S (FİYAT/SATIŞ)', 'value': vPs},
+                        {'label': 'FD/FAVÖK', 'value': vEv}
+                    ]},
+                    {'title': 'Karlılık ve Temettü', 'icon': 'bi-graph-up-arrow', 'rows': [
+                        {'label': 'ROE (ÖZSERMAYE KARLILIĞI)', 'value': vRoe, 'hint': hRoe},
+                        {'label': 'ROA (AKTİF KARLILIĞI)', 'value': vRoa},
+                        {'label': 'NET KÂR MARJI', 'value': vNm},
+                        {'label': 'TEMETTÜ VERİMİ', 'value': vDy, 'hint': hDy}
+                    ]},
+                    {'title': 'Risk ve Dolaşım', 'icon': 'bi-shield-check', 'rows': [
+                        {'label': 'BETA', 'value': vBeta},
+                        {'label': 'HALKA AÇIKLIK', 'value': vHalka},
+                        {'label': 'EVREN İÇİ PAY', 'value': vBist},
+                        {'label': 'CARİ ORAN', 'value': vCr}
+                    ]},
+                    {'title': 'Fiyat Aralığı (52 Hafta)', 'icon': 'bi-arrows-expand', 'rows': [
+                        {'label': '52H YÜKSEK', 'value': vHigh},
+                        {'label': '52H DÜŞÜK', 'value': vLow},
+                        {'label': 'DİBE UZAKLIK (52H)', 'value': vDibe},
+                        {'label': 'ZİRVEYE UZAKLIK (52H)', 'value': vZirve}
+                    ]}
+                ] %}
+
+                {% for g in ratioGroups %}
+                    <div class="card-custom p-4 shadow-sm border-secondary mb-4" style="background-color: #111827;">
+                        <h4 class="fw-bold text-light mb-3 border-bottom border-secondary pb-2">
+                            <i class="bi {{ g.icon }} text-warning me-2"></i>{{ g.title }}
+                        </h4>
+                        <div class="row g-3 text-center">
+                            {% for r in g.rows %}
+                                <div class="col-6 col-md-3 mb-3">
+                                    <small class="text-secondary fw-bold tracking-widest d-block">{{ r.label }}</small>
+                                    <span class="fs-5 fw-bold font-monospace text-light">{{ r.value }}</span>
+                                    {% if r.hint is defined and r.hint %}<small class="d-block text-secondary" style="font-size: .72rem;">{{ r.hint }}</small>{% endif %}
+                                </div>
+                            {% endfor %}
                         </div>
                     </div>
+                {% endfor %}
+
+                <div class="small text-secondary px-1 pb-3">
+                    {% if ind %}<i class="bi bi-diagram-3 me-1"></i>Sektör grubu: {{ ind.group|default(f.industry) }}. Medyanlar tarama evrenindeki {{ ind.count }} hissenin ortancasıdır, tüm BIST'i temsil etmeyebilir.<br>{% endif %}
+                    {% if isBank %}<i class="bi bi-bank me-1"></i>Banka hissesi: F/S, FD/FAVÖK ve cari oran bankalar için anlamlı olmadığından gösterilmez.<br>{% endif %}
+                    ROE, kaynakta yoksa PD/DD ÷ F/K ile hesaplanır. "-" veri yok demektir. Veriler günlük güncellenir, gecikmeli olabilir.
                 </div>
             </div>
 
@@ -334,8 +546,8 @@
                             <span class="fs-5 fw-bold font-monospace text-light">{{ fundamentals.shares|default(null) ? (fundamentals.shares / 1000000)|number_format(2, ',', '.') ~ ' Mn ₺' : '-' }}</span>
                         </div>
                         <div class="col-6 col-md-4 mb-3">
-                            <small class="text-secondary fw-bold tracking-widest d-block">NET KAR (DÖNEM)</small>
-                            <span class="fs-5 fw-bold font-monospace text-light">{{ fundamentals.net_income|default(null) ? (fundamentals.net_income / 1000000000)|number_format(2, ',', '.') ~ ' Mr ₺' : '-' }}</span>
+                            <small class="text-secondary fw-bold tracking-widest d-block">NET KÂR (SON 12 AY)</small>
+                            <span class="fs-5 fw-bold font-monospace text-light">{{ fundamentals.net_income_ttm|default(null) ? (fundamentals.net_income_ttm / 1000000000)|number_format(2, ',', '.') ~ ' Mr ₺' : '-' }}</span>
                         </div>
                     </div>
                 </div>
@@ -382,6 +594,11 @@
             </div>
 
         </div>
+
+        <!-- YASAL UYARI -->
+        <div class="small text-secondary text-center pb-4 px-2">
+            <i class="bi bi-info-circle me-1"></i>Bu sayfadaki göstergeler, skorlar ve yorumlar bilgilendirme amaçlıdır; yatırım tavsiyesi değildir. Veriler gecikmeli olabilir.
+        </div>
     </div>
 
 {% endblock %}
@@ -408,15 +625,9 @@
                         document.getElementById('changeContainer').className = 'fs-5 fw-bold d-flex justify-content-md-end align-items-center gap-2 mt-1 ' + colorClass;
                         document.getElementById('changeIcon').innerText = icon;
 
-                        if (st.bam_score !== undefined) {
-                            const scoreBg = st.bam_score >= 70 ? 'text-success' : (st.bam_score >= 50 ? 'text-warning' : 'text-danger');
-                            document.getElementById('bamScoreVal').innerText = st.bam_score + ' / 100';
-                            document.getElementById('bamScoreVal').className = 'fs-4 fw-bold font-monospace ' + scoreBg;
-                        }
-
                         if (st.macd_hist !== null) {
-                            const macdText = st.macd_hist > 0 ? 'AL' : 'SAT';
-                            const macdColor = st.macd_hist > 0 ? 'text-success' : 'text-danger';
+                            const macdText = st.macd_hist > 0 ? 'Pozitif' : (st.macd_hist < 0 ? 'Negatif' : 'Nötr');
+                            const macdColor = st.macd_hist > 0 ? 'text-success' : (st.macd_hist < 0 ? 'text-danger' : 'text-secondary');
                             document.getElementById('macdVal').innerText = macdText;
                             document.getElementById('macdVal').className = 'fs-4 fw-bold font-monospace ' + macdColor;
                         }
@@ -440,6 +651,12 @@
                             macdT.innerText = m.toLocaleString('tr-TR', {minimumFractionDigits: 3, maximumFractionDigits: 3});
                             macdT.className = 'fs-4 fw-bold font-monospace ' + (m > 0 ? 'text-success' : (m < 0 ? 'text-danger' : 'text-secondary'));
                         }
+
+                        const setText = (id, v) => { const el = document.getElementById(id); if (el) el.innerText = v; };
+                        if (st.open) setText('stripOpen', fmt(st.open));
+                        if (st.high) setText('stripHigh', fmt(st.high));
+                        if (st.low) setText('stripLow', fmt(st.low));
+                        if (st.volume) setText('stripVol', fmtVol(st.volume));
                     }
                 });
         }
@@ -449,6 +666,7 @@
     <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
     <script>
         const DAILY = {{ chartCandles|json_encode|raw }};
+        const IS_BANK = {{ (fundamentals.is_bank|default(false)) ? 'true' : 'false' }};
         const RANGE_BARS = { '1mo': 22, '6mo': 120, '1y': 252, '3y': 756, 'max': Infinity };
         const UP = '#22c55e';
         const DOWN = '#ef4444';
@@ -536,12 +754,20 @@
             document.querySelectorAll('#chartCard .type-btn').forEach(b => b.classList.toggle('active', b.dataset.type === type));
         }
 
+        function updateSmaToggles() {
+            // SMA20/50 günlük veriyle hesaplanır; 1G/1H (gün içi) modunda anlamsız olduğu için gizlenir.
+            const box = document.getElementById('smaToggles');
+            if (box) box.classList.toggle('d-none', STATE.intraday);
+        }
+
         function draw() {
             const el = document.getElementById('priceChart');
             if (STATE.chart) {
                 STATE.chart.remove();
                 STATE.chart = null;
             }
+
+            updateSmaToggles();
 
             const data = STATE.data;
             if (!data || data.length === 0) {
@@ -744,13 +970,13 @@
             const rows = [
                 ['Gelir', q => money(q.revenue, cur), null],
                 ['Gelir değişimi (çeyreğe göre)', q => pct(q.revenueQoq, true), q => q.revenueQoq],
-                ['FAVÖK', q => money(q.ebitda, cur), q => q.ebitda],
-                ['FAVÖK marjı', q => pct(q.ebitdaMargin), null],
+                ['FAVÖK', q => IS_BANK ? '-' : money(q.ebitda, cur), q => IS_BANK ? null : q.ebitda],
+                ['FAVÖK marjı', q => IS_BANK ? '-' : pct(q.ebitdaMargin), null],
                 ['Net kâr', q => money(q.netIncome, cur), q => q.netIncome],
                 ['Net kâr marjı', q => pct(q.netMargin), q => q.netMargin],
                 ['Özsermaye', q => money(q.equity, cur), null],
-                ['Toplam borç', q => money(q.debt, cur), null],
-                ['Borç / Özsermaye', q => q.debtToEquity === null ? '-' : fmt(q.debtToEquity) + 'x', null]
+                ['Toplam borç', q => IS_BANK ? '-' : money(q.debt, cur), null],
+                ['Borç / Özsermaye', q => (IS_BANK || q.debtToEquity === null) ? '-' : fmt(q.debtToEquity) + 'x', null]
             ];
 
             const body = rows.map(r => {
@@ -764,7 +990,7 @@
 
             return '<div class="table-responsive"><table class="table table-sm align-middle mb-2" style="--bs-table-bg: transparent; --bs-table-color: #f8fafc; --bs-table-border-color: rgba(148,163,184,.14);">' +
                 '<thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>' +
-                '<div class="small text-secondary">Tutarlar şirketin raporlama para biriminde (' + cur + ') gösterilir; yukarıdaki kutular ₺ cinsindendir. Kaynak: Yahoo Finance, gecikmeli olabilir.</div>';
+                '<div class="small text-secondary">Tutarlar şirketin raporlama para biriminde (' + cur + ') gösterilir; yukarıdaki kutular ₺ cinsindendir. Kaynak: Yahoo Finance, gecikmeli olabilir.' + (IS_BANK ? ' Bankalarda FAVÖK, toplam borç ve borç/özsermaye anlamlı olmadığı için gösterilmez.' : '') + '</div>';
         }
 
         async function loadFinancials() {
