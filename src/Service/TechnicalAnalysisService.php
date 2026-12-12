@@ -206,26 +206,37 @@ class TechnicalAnalysisService
         ];
     }
 
-    /** @param float[] $values */
+    /**
+     * Wilder RSI (TradingView ile aynı yöntem).
+     * @param float[] $values
+     */
     private function rsi(array $values, int $period): ?float
     {
-        if (count($values) <= $period) {
+        $n = count($values);
+        if ($n <= $period) {
             return null;
         }
 
-        $gains = 0.0;
-        $losses = 0.0;
-        for ($i = count($values) - $period; $i < count($values); $i++) {
+        $gain = 0.0;
+        $loss = 0.0;
+        for ($i = 1; $i <= $period; $i++) {
             $change = $values[$i] - $values[$i - 1];
-            $change >= 0 ? $gains += $change : $losses += abs($change);
+            $change >= 0 ? $gain += $change : $loss -= $change;
+        }
+        $avgGain = $gain / $period;
+        $avgLoss = $loss / $period;
+
+        for ($i = $period + 1; $i < $n; $i++) {
+            $change = $values[$i] - $values[$i - 1];
+            $avgGain = (($avgGain * ($period - 1)) + max($change, 0.0)) / $period;
+            $avgLoss = (($avgLoss * ($period - 1)) + max(-$change, 0.0)) / $period;
         }
 
-        if ($losses === 0.0) {
+        if ($avgLoss <= 0.0) {
             return 100.0;
         }
 
-        $rs = ($gains / $period) / ($losses / $period);
-        return 100 - (100 / (1 + $rs));
+        return 100 - (100 / (1 + ($avgGain / $avgLoss)));
     }
 
     /** @param float[] $values */

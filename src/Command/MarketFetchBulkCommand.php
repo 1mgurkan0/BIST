@@ -6,6 +6,7 @@ use App\Service\BistUniverseService;
 use App\Service\MarketCacheService;
 use App\Service\YahooHistoryService;
 use App\Service\TechnicalAnalysisService;
+use App\Service\TechnicalExtrasService;
 use App\Service\OpportunityScoringService;
 use App\Repository\OpportunityCandidateRepository;
 use App\Service\TradingViewMarketService;
@@ -29,6 +30,7 @@ class MarketFetchBulkCommand extends Command
         private readonly MarketCacheService $cacheService,
         private readonly YahooHistoryService $historyService,
         private readonly TechnicalAnalysisService $technicalAnalysis,
+        private readonly TechnicalExtrasService $technicalExtras,
         private readonly OpportunityScoringService $scoringService,
         private readonly OpportunityCandidateRepository $candidateRepository,
     ) {
@@ -72,19 +74,25 @@ class MarketFetchBulkCommand extends Command
         if (file_exists($aiCacheFile) && time() - filemtime($aiCacheFile) < 3600) {
             $aiLogs = json_decode(file_get_contents($aiCacheFile), true) ?? [];
         } else {
-            $latestOpportunities = $this->candidateRepository->findBy([], ['scanDate' => 'DESC'], 500);
-            $aiLogs = [];
-            foreach ($latestOpportunities as $opp) {
-                if (!isset($aiLogs[$opp->getSymbol()])) {
-                    $aiLogs[$opp->getSymbol()] = [
-                        'score' => $opp->getScore(),
-                        'status' => $opp->getStatus(),
-                        'reasons' => $opp->getReasons(),
-                        'scanDate' => $opp->getScanDate()->format('c'),
-                    ];
+            try {
+                $latestOpportunities = $this->candidateRepository->findLatestPerSymbol(new \DateTimeImmutable('-7 days'));
+                $aiLogs = [];
+                foreach ($latestOpportunities as $opp) {
+                    if (!isset($aiLogs[$opp->getSymbol()])) {
+                        $aiLogs[$opp->getSymbol()] = [
+                            'score' => $opp->getScore(),
+                            'status' => $opp->getStatus(),
+                            'reasons' => $opp->getReasons(),
+                            'scanDate' => $opp->getScanDate()->format('c'),
+                        ];
+                    }
                 }
+                @file_put_contents($aiCacheFile, json_encode($aiLogs));
+            } catch (\Throwable $e) {
+                // Veritabani erisilemezse fiyat guncellemesi durmasin: eski ai_log cache'i (varsa) kullanilir.
+                $io->warning('AI log veritabanindan okunamadi: ' . $e->getMessage());
+                $aiLogs = file_exists($aiCacheFile) ? (json_decode((string) file_get_contents($aiCacheFile), true) ?? []) : [];
             }
-            @file_put_contents($aiCacheFile, json_encode($aiLogs));
         }
 
         // XU100 verisi (Dongu disinda tek seferlik)
@@ -96,8 +104,8 @@ class MarketFetchBulkCommand extends Command
         }
 
         $oldCache = $this->cacheService->read()['data'] ?? [];
-        $cacheData = $oldCache; 
-        
+        $cacheData = $oldCache;
+
         $count = 0;
 
         foreach ($results as $symbol => $data) {
@@ -105,7 +113,8 @@ class MarketFetchBulkCommand extends Command
                 $previousClose = $data['price'] / (1 + ($data['change'] / 100));
                 $bars = $historyMap[$symbol]['bars'] ?? [];
 
-                if (!empty($bars)) {
+                $isWeekday = (int) (new \DateTimeImmutable('now', new \DateTimeZone('Europe/Istanbul')))->format('N') <= 5;
+                if (!empty($bars) && $isWeekday) {
                     $today = (new \DateTimeImmutable('now', new \DateTimeZone('Europe/Istanbul')))->format('Y-m-d');
                     $price = (float) $data['price'];
 
@@ -124,23 +133,34 @@ class MarketFetchBulkCommand extends Command
                         'volume' => $data['volume'] ?? ($todayBar['volume'] ?? 0),
                     ];
                 }
-                
+
                 $technicalData = $this->technicalAnalysis->analyze($bars);
+                if (($technicalData['status'] ?? null) === 'ok') {
+                    // Wilder RSI, ADX, Stochastic 14-3-3, pivot ve sinyal ozeti (mevcut anahtarlara dokunmaz)
+                    $technicalData = array_merge($technicalData, $this->technicalExtras->compute($bars, $technicalData));
+                }
                 if (isset($data['volume'], $data['avg_vol_10d']) && $data['avg_vol_10d'] > 0) {
                     $technicalData['volumeRatio20'] = round($data['volume'] / $data['avg_vol_10d'], 2);
                 }
                 $technicalData['xu100'] = $xu100Technical;
-                
+
                 $history = $historyMap[$symbol] ?? ['bars' => [], 'status' => 'stale'];
                 $bamScoreData = $this->scoringService->score($technicalData, $history);
-                
+
                 $cacheData[$symbol] = [
                     'symbol' => $symbol,
                     'price' => $data['price'],
                     'change_percent' => $data['change'],
                     'previous_close' => $previousClose,
+                    'open' => $data['open'] ?? null,
+                    'high' => $data['high'] ?? null,
+                    'low' => $data['low'] ?? null,
+                    'volume' => $data['volume'] ?? null,
+                    'avg_volume_10d' => $data['avg_vol_10d'] ?? null,
+                    'perf' => $data['perf'] ?? null,
                     'volume_ratio' => (isset($data['volume'], $data['avg_vol_10d']) && $data['avg_vol_10d'] > 0) ? round($data['volume'] / $data['avg_vol_10d'], 2) : null,
-                    'rsi' => $technicalData['rsi14'] ?? null,
+                    // Ekranda Wilder RSI gosterilir (diger sitelerle uyumlu); skorlama rsi14 (basit ortalama) ile calismaya devam eder.
+                    'rsi' => $technicalData['rsi14_wilder'] ?? ($technicalData['rsi14'] ?? null),
                     'macd_signal' => $technicalData['macd']['signal'] ?? null,
                     'macd_hist' => $technicalData['macd']['histogram'] ?? null,
                     'sma50' => $technicalData['sma50'] ?? null,
@@ -157,11 +177,10 @@ class MarketFetchBulkCommand extends Command
                 continue;
             }
         }
-        
+
         $this->cacheService->writeAtomic($cacheData);
         $io->success(sprintf('%d adet sembol basariyla JSON cache guncellendi.', $count));
 
         return Command::SUCCESS;
     }
 }
-
