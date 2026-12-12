@@ -24,13 +24,25 @@ class Schedule implements ScheduleProviderInterface
             ->processOnlyLastMissedRun(true)
 
             ->add(RecurringMessage::cron(
+                '10 9 * * 1-5',
+                new RunCommandMessage('app:bist:sync-universe'),
+                'Europe/Istanbul'
+            ))
+
+            ->add(RecurringMessage::cron(
+                '0 19 * * 1-5',
+                new RunCommandMessage('app:bist:sync-universe'),
+                'Europe/Istanbul'
+            ))
+
+            ->add(RecurringMessage::cron(
                 '0 8 * * 1-5',
                 new RunCommandMessage('app:market:fetch-fundamentals'),
                 'Europe/Istanbul'
             ))
 
             ->add(RecurringMessage::cron(
-                '*/3 10-18 * * 1-5', #Her dakika yerine 3 dakikada bir olarak değiştirildi !
+                '*/3 10-18 * * 1-5', # Her dakika yerine 3 dakikada bir olarak degistirildi
                 new RunCommandMessage('app:market:fetch-bulk'),
                 'Europe/Istanbul'
             ))
