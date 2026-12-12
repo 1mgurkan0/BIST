@@ -80,6 +80,11 @@ class Schedule implements ScheduleProviderInterface
                 new RunCommandMessage('app:daily-ai-report --opportunities'),
                 'Europe/Istanbul'
             ))
-        ;
+            ->add(RecurringMessage::cron(
+                '40 3 * * *',
+                new RunCommandMessage('app:opportunities:prune --days=60'),
+                'Europe/Istanbul'
+            ))
+            ;
     }
 }

@@ -49,4 +49,25 @@ class OpportunityCandidateRepository extends ServiceEntityRepository
             $this->findLatestBatch(true, $limit)
         );
     }
+
+    /**
+     * Her sembol için en son kayıt (verilen tarihten itibaren). Evren kaç sembol olursa olsun
+     * sembol başına tek satır döner; "son N kayıt" gibi sabit bir sınıra bağlı değildir.
+     *
+     * @return OpportunityCandidate[]
+     */
+    public function findLatestPerSymbol(\DateTimeInterface $since): array
+    {
+        $latestIds = $this->createQueryBuilder('latest')
+            ->select('MAX(latest.id)')
+            ->andWhere('latest.scanDate >= :since')
+            ->groupBy('latest.symbol')
+            ->getDQL();
+
+        return $this->createQueryBuilder('candidate')
+            ->andWhere('candidate.id IN (' . $latestIds . ')')
+            ->setParameter('since', $since)
+            ->getQuery()
+            ->getResult();
+    }
 }
