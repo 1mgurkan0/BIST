@@ -25,7 +25,7 @@ class OpportunityScoringService
         $lastClose = $this->number($technical['lastClose'] ?? null);
         $sma = is_array($technical['sma'] ?? null) ? $technical['sma'] : [];
         $sma20 = $this->number($sma['20'] ?? null);
-        
+
         if ($sma20 > 0) {
             $distanceFromSma20 = ($lastClose - $sma20) / $sma20;
             if ($distanceFromSma20 > 0.15) {
@@ -50,12 +50,12 @@ class OpportunityScoringService
         $invalidSupports = [];
         $distances = [];
         // Bu esik degerleri (-0.8 / -1.5) kesin degil, baslangic tahmini - ileride backtest yaparken kalibre edilecek
-        $slopeThresholds = ['50' => -0.8, '200' => -1.5]; 
+        $slopeThresholds = ['50' => -0.8, '200' => -1.5];
 
         foreach (['50' => ['val' => $sma50, 'slope' => $sma50Slope], '200' => ['val' => $sma200, 'slope' => $sma200Slope]] as $period => $data) {
             $average = $data['val'];
             $slope = $data['slope'];
-            
+
             if ($average > 0) {
                 $distance = abs($lastClose - $average) / $average;
                 if ($distance <= 0.03) {
@@ -71,19 +71,19 @@ class OpportunityScoringService
 
         if (count($validSupports) === 2) {
             $score += 20;
-            $reasons[] = sprintf('Cift ana destek (SMA50+SMA200) cakismasi - guclu bolge (SMA50 mesafe: %%%.1f egim: %%%.1f, SMA200 mesafe: %%%.1f egim: %%%.1f).', 
-                $distances['50']['dist'] * 100, $distances['50']['slope'], 
+            $reasons[] = sprintf('Cift ana destek (SMA50+SMA200) cakismasi - guclu bolge (SMA50 mesafe: %%%.1f egim: %%%.1f, SMA200 mesafe: %%%.1f egim: %%%.1f).',
+                $distances['50']['dist'] * 100, $distances['50']['slope'],
                 $distances['200']['dist'] * 100, $distances['200']['slope']);
         } elseif (count($validSupports) === 1) {
             $score += 15;
             $p = $validSupports[0];
-            $reasons[] = sprintf('Ana destege (SMA%s) %%%.1f yakinlikta ve destek egimi %%%.1f (%s) - tepki potansiyeli yüksek.', 
+            $reasons[] = sprintf('Ana destege (SMA%s) %%%.1f yakinlikta ve destek egimi %%%.1f (%s) - tepki potansiyeli yüksek.',
                 $p, $distances[$p]['dist'] * 100, $distances[$p]['slope'], $distances[$p]['slope'] > 0 ? 'pozitif' : 'yatay/hafif negatif ama esik icinde');
         }
 
         foreach ($invalidSupports as $period) {
             $score -= 5;
-            $reasons[] = sprintf('Fiyat SMA%s\'ye %%%.1f yakinlikta ama ortalama egimi %%%.1f (düsüs trendi) - destek gecersiz.', 
+            $reasons[] = sprintf('Fiyat SMA%s\'ye %%%.1f yakinlikta ama ortalama egimi %%%.1f (düsüs trendi) - destek gecersiz.',
                 $period, $distances[$period]['dist'] * 100, $distances[$period]['slope']);
         }
 
@@ -103,7 +103,7 @@ class OpportunityScoringService
             }
         }
 
-        // 3. RSI Yorumlaması
+        // 3. RSI Yorumlaması (Wilder RSI)
         $rsi = $this->number($technical['rsi14'] ?? null, 50);
         $rsiSlope = $this->number($technical['rsi14_slope'] ?? null);
 
@@ -113,18 +113,23 @@ class OpportunityScoringService
         } elseif ($rsi > 65) {
             $score -= 5;
             $reasons[] = sprintf('RSI %.1f (esik: 65-75 arasi) - isinma bolgesine girmis, dikkatli olunmali.', $rsi);
-        } elseif ($rsi >= 30 && $rsi <= 45) {
-            if ($rsiSlope > 0) { // Dibi görüp dönüyorsa
-                $score += 15;
-                $reasons[] = sprintf('RSI %.1f (esik: 30-45 arasi) ve egimi %.1f - asiri satimdan donuyor, toparlanma sinyali.', $rsi, $rsiSlope);
-            } else { // Düşüyor veya yataysa
-                $score += 5;
-                $reasons[] = sprintf('RSI %.1f (esik: 30-45 arasi) ve egimi %.1f - asiri satim bolgesinde ama donus zayif.', $rsi, $rsiSlope);
-            }
         } elseif ($rsi < 30) {
-            $score += 5;
-            $reasons[] = sprintf('RSI %.1f (esik: 30 alti) - dipte surunuyor, cok ucuz.', $rsi);
-        } elseif ($rsi > 45 && $rsi <= 65) {
+            if ($rsiSlope > 0) {
+                $score += 10;
+                $reasons[] = sprintf('RSI %.1f (esik: 30 alti) ve egimi %.1f - asiri satim bolgesinde, yukari donus basliyor.', $rsi, $rsiSlope);
+            } else {
+                $score += 5;
+                $reasons[] = sprintf('RSI %.1f (esik: 30 alti) ve egimi %.1f - asiri satim bolgesinde, henuz donus yok.', $rsi, $rsiSlope);
+            }
+        } elseif ($rsi <= 45) {
+            if ($rsiSlope > 0) {
+                $score += 15;
+                $reasons[] = sprintf('RSI %.1f (esik: 30-45 arasi) ve egimi %.1f - zayif bolgeden toparlaniyor, toparlanma sinyali.', $rsi, $rsiSlope);
+            } else {
+                $score += 5;
+                $reasons[] = sprintf('RSI %.1f (esik: 30-45 arasi) ve egimi %.1f - zayif bolgede, donus henuz teyit edilmedi.', $rsi, $rsiSlope);
+            }
+        } else { // 45 < RSI <= 65
             $score += 5;
             $reasons[] = sprintf('RSI %.1f (esik: 45-65 arasi) - notr bolgede, ozel bir sinyal yok.', $rsi);
         }
@@ -140,7 +145,7 @@ class OpportunityScoringService
         $macd = is_array($technical['macd'] ?? null) ? $technical['macd'] : [];
         $histogram = $this->number($macd['histogram'] ?? null);
         if ($histogram > 0) {
-            $score += 10; // Daha önce 5'ti, şimdi 10 (teyit olarak daha değerli)
+            $score += 10;
             $reasons[] = sprintf('MACD momentumu pozitif (Histogram: %.3f).', $histogram);
         } elseif ($histogram < 0) {
             $score -= 5;
@@ -151,7 +156,7 @@ class OpportunityScoringService
         $xu100_last = $this->number($xu100['lastClose'] ?? null);
         $xu100_sma50 = $this->number($xu100['sma']['50'] ?? null);
         $xu100_sma50Slope = $this->number($xu100['sma']['50_slope'] ?? null);
-        
+
         if ($xu100_last > 0 && $xu100_sma50 > 0) {
             $xuDist = (($xu100_last - $xu100_sma50) / $xu100_sma50) * 100;
             if ($xu100_last < $xu100_sma50 && $xu100_sma50Slope < 0) {
@@ -169,7 +174,8 @@ class OpportunityScoringService
             $reasons[] = 'Tarihsel veri stale; AI adayligina alinmadi.';
         }
 
-        $hasBaseSetup = count($validSupports) > 0 || ($rsi >= 30 && $rsi <= 45);
+        // Aday olmak icin: gecerli destek VEYA RSI zayif bolgede (<=45) ve yukari donuyor.
+        $hasBaseSetup = count($validSupports) > 0 || ($rsi <= 45 && $rsiSlope > 0);
 
         return [
             'score' => max(0, min(100, (int) round($score))),
