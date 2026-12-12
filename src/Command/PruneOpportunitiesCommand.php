@@ -13,7 +13,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 
 #[AsCommand(
     name: 'app:opportunities:prune',
-    description: 'Belirtilen gunden eski firsat tarama kayitlarini siler.',
+    description: 'Belirtilen gunden eski firsat tarama kayitlarini siler (en son tarama gunu korunur).',
 )]
 class PruneOpportunitiesCommand extends Command
 {
@@ -38,12 +38,27 @@ class PruneOpportunitiesCommand extends Command
         $days = max(self::MIN_DAYS, (int) $input->getOption('days'));
         $cutoff = new \DateTimeImmutable(sprintf('-%d days', $days));
 
+        $latest = $this->em->createQuery(
+            'SELECT MAX(c.scanDate) FROM ' . OpportunityCandidate::class . ' c'
+        )->getSingleScalarResult();
+
+        if ($latest === null) {
+            $io->success('Tabloda kayit yok.');
+            return Command::SUCCESS;
+        }
+
+        // En son tarama gunu her zaman korunur: silme siniri bu gunden ileri gidemez.
+        $latestDate = new \DateTimeImmutable((string) $latest);
+        if ($cutoff > $latestDate) {
+            $cutoff = $latestDate;
+        }
+
         $count = (int) $this->em->createQuery(
             'SELECT COUNT(c.id) FROM ' . OpportunityCandidate::class . ' c WHERE c.scanDate < :cutoff'
         )->setParameter('cutoff', $cutoff)->getSingleScalarResult();
 
         if ((bool) $input->getOption('dry-run')) {
-            $io->success(sprintf('Dry-run: %s tarihinden eski %d kayit silinecekti.', $cutoff->format('d.m.Y'), $count));
+            $io->success(sprintf('Dry-run: %s tarihinden eski %d kayit silinecekti (en son tarama: %s korunur).', $cutoff->format('d.m.Y'), $count, $latestDate->format('d.m.Y')));
             return Command::SUCCESS;
         }
 
