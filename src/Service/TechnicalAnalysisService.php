@@ -113,9 +113,9 @@ class TechnicalAnalysisService
             'rsi14' => $this->round($rsi14),
             'rsi14_slope' => $this->round($rsi14_slope),
             'macd' => [
-                'value' => $this->round($macd['value']),
-                'signal' => $this->round($macd['signal']),
-                'histogram' => $this->round($macd['histogram']),
+                'value' => $this->roundPrecise($macd['value']),
+                'signal' => $this->roundPrecise($macd['signal']),
+                'histogram' => $this->roundPrecise($macd['histogram']),
             ],
             'atr14' => $this->round($atr14),
             'volatility20' => $this->round($volatility20),
@@ -432,5 +432,9 @@ class TechnicalAnalysisService
     private function round(?float $value): ?float
     {
         return $value === null ? null : round($value, 2);
+    }
+    private function roundPrecise(?float $value): ?float
+    {
+        return $value === null ? null : round($value, 4);
     }
 }
