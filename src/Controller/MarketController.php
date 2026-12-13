@@ -44,7 +44,7 @@ class MarketController extends AbstractController
     ];
 
     #[Route('/', name: 'app-home', methods: ['GET'])]
-    public function index(MarketCacheService $cacheService): Response
+    public function index(MarketCacheService $cacheService, \App\Service\IndexMembershipService $indexMembership): Response
     {
         $cache = $cacheService->read();
         $marketStocks = $cache['data'] ?? [];
@@ -52,9 +52,17 @@ class MarketController extends AbstractController
 
         ksort($marketStocks);
 
-        $bist30Map       = array_flip(self::BIST30);
-        $bist50ExtraMap  = array_flip(self::BIST50_EXTRA);
-        $bist100ExtraMap = array_flip(self::BIST100_EXTRA);
+        // Endeks uyelikleri kaynaktan (TradingView) gelir; dosya yoksa elle yazilmis listelere dusulur.
+        $members = $indexMembership->read();
+        if ($members !== null) {
+            $set30  = array_flip($members['bist30']);
+            $set50  = array_flip(array_merge($members['bist30'], $members['bist50']));
+            $set100 = array_flip(array_merge($members['bist30'], $members['bist50'], $members['bist100']));
+        } else {
+            $set30  = array_flip(self::BIST30);
+            $set50  = array_flip(array_merge(self::BIST30, self::BIST50_EXTRA));
+            $set100 = array_flip(array_merge(self::BIST30, self::BIST50_EXTRA, self::BIST100_EXTRA));
+        }
 
         $categorized = [
             'bist30'  => [],
@@ -65,14 +73,14 @@ class MarketController extends AbstractController
         ];
 
         foreach ($marketStocks as $sym => $st) {
-            if (isset($bist30Map[$sym])) {
+            if (isset($set30[$sym])) {
                 $categorized['bist30'][]  = $st;
                 $categorized['bist50'][]  = $st;
                 $categorized['bist100'][] = $st;
-            } elseif (isset($bist50ExtraMap[$sym])) {
+            } elseif (isset($set50[$sym])) {
                 $categorized['bist50'][]  = $st;
                 $categorized['bist100'][] = $st;
-            } elseif (isset($bist100ExtraMap[$sym])) {
+            } elseif (isset($set100[$sym])) {
                 $categorized['bist100'][] = $st;
             } else {
                 $categorized['extra'][]   = $st;

@@ -30,6 +30,12 @@ class Schedule implements ScheduleProviderInterface
             ))
 
             ->add(RecurringMessage::cron(
+                '15 9 * * 1-5',
+                new RunCommandMessage('app:bist:sync-indices'),
+                'Europe/Istanbul'
+            ))
+
+            ->add(RecurringMessage::cron(
                 '0 19 * * 1-5',
                 new RunCommandMessage('app:bist:sync-universe'),
                 'Europe/Istanbul'
