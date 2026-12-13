@@ -12,7 +12,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Lock\LockFactory;
 
-#[AsCommand(name: 'app:market:fetch-fundamentals', description: 'Gunluk sirket kunyesi verisi ceker.')]
+#[AsCommand(name: 'app:market:fetch-fundamentals', description: 'Gunluk sirket kunyesi verisi ceker (tum BIST evreni).')]
 class MarketFetchFundamentalsCommand extends Command
 {
     public function __construct(
@@ -33,11 +33,11 @@ class MarketFetchFundamentalsCommand extends Command
 
         try {
             $io = new SymfonyStyle($input, $output);
-            $symbols = $this->universeService->symbols();
-            
-            $io->info('Sirket kunyesi bilgileri TradingView uzerinden cekiliyor...');
+            $symbols = $this->universeService->allSymbols();
+
+            $io->info(sprintf('%d sembol icin sirket kunyesi TradingView uzerinden cekiliyor...', count($symbols)));
             $fresh = $this->tradingViewService->fetchFundamentals($symbols);
-            
+
             if (empty($fresh)) {
                 $io->warning('Yeni kunye verisi alinamadi, eski veri korunacak.');
                 return Command::FAILURE;
@@ -45,10 +45,10 @@ class MarketFetchFundamentalsCommand extends Command
 
             $old = $this->cacheService->readFrom('fundamentals_cache.json')['data'] ?? [];
             $merged = array_replace($old, $fresh);
-            
+
             $this->cacheService->writeAtomicTo('fundamentals_cache.json', $merged);
-            $io->success(sprintf('%d sembolun kunyesi guncellendi.', count($merged)));
-            
+            $io->success(sprintf('%d sembolun kunyesi guncellendi (%d gelen, %d toplam kayit).', count($fresh), count($fresh), count($merged)));
+
             return Command::SUCCESS;
         } finally {
             $lock->release();

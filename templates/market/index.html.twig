@@ -65,7 +65,7 @@
             </li>
             <li class="nav-item" role="presentation">
                 <button class="nav-link rounded-pill fw-bold px-4 shadow-sm text-warning" id="pills-all-tab" data-bs-toggle="pill" data-bs-target="#pills-all" type="button" role="tab" aria-controls="pills-all" aria-selected="false">
-                    Tüm Hisseler (116)
+                    Tüm Hisseler ({{ marketStocks.all|length }})
                 </button>
             </li>
         </ul>
@@ -122,14 +122,14 @@
                 {% endif %}
             {% endmacro %}
 
-            <div class="tab-pane fade show active" id="pills-bist100" role="tabpanel" aria-labelledby="pills-bist100-tab">
-                {{ _self.renderStockTable(marketStocks.bist100) }}
+            <div class="tab-pane fade" id="pills-bist30" role="tabpanel" aria-labelledby="pills-bist30-tab">
+                {{ _self.renderStockTable(marketStocks.bist30) }}
             </div>
             <div class="tab-pane fade" id="pills-bist50" role="tabpanel" aria-labelledby="pills-bist50-tab">
                 {{ _self.renderStockTable(marketStocks.bist50) }}
             </div>
-            <div class="tab-pane fade" id="pills-bist30" role="tabpanel" aria-labelledby="pills-bist30-tab">
-                {{ _self.renderStockTable(marketStocks.bist30) }}
+            <div class="tab-pane fade show active" id="pills-bist100" role="tabpanel" aria-labelledby="pills-bist100-tab">
+                {{ _self.renderStockTable(marketStocks.bist100) }}
             </div>
             <div class="tab-pane fade" id="pills-all" role="tabpanel" aria-labelledby="pills-all-tab">
                 {{ _self.renderStockTable(marketStocks.all) }}
