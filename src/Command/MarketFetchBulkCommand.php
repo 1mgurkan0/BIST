@@ -134,9 +134,7 @@ class MarketFetchBulkCommand extends Command
             }
         }
 
-        $now = new \DateTimeImmutable('now', new \DateTimeZone('Europe/Istanbul'));
-        $isWeekday = (int) $now->format('N') <= 5;
-        $today = $now->format('Y-m-d');
+        $today = (new \DateTimeImmutable('now', new \DateTimeZone('Europe/Istanbul')))->format('Y-m-d');
 
         $count = 0;
         $lightCount = 0;
@@ -154,7 +152,10 @@ class MarketFetchBulkCommand extends Command
 
                 $bars = $historyMap[$symbol]['bars'] ?? [];
 
-                if (!empty($bars) && $isWeekday) {
+                // Bugunun bari yalnizca Yahoo bu hisse icin bugun islem raporladiysa eklenir.
+                // Tatil, idari izin, hafta sonu ve alan eksikligi durumunda eklenmez.
+                $lastTradeDate = $historyMap[$symbol]['lastTradeDate'] ?? null;
+                if (!empty($bars) && $lastTradeDate === $today) {
                     $price = (float) $data['price'];
 
                     $todayBar = null;

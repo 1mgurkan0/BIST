@@ -135,6 +135,7 @@ class YahooHistoryService
 
             $data = [
                 'fetchedAt' => (new \DateTimeImmutable())->format(\DateTimeInterface::ATOM),
+                'lastTradeDate' => $this->extractLastTradeDate($chart),
                 'bars' => $bars,
             ];
             $this->writeCache($this->cacheKey($symbol), $data, $this->jitteredTtl());
@@ -411,6 +412,27 @@ class YahooHistoryService
     }
 
     /**
+     * Yahoo'nun bildirdigi son islem zamanini borsa saat diliminde Y-m-d olarak dondurur.
+     * Alan yoksa null doner (cagiran taraf bu durumda bugunun barini eklemez).
+     */
+    private function extractLastTradeDate(array $chart): ?string
+    {
+        $time = $chart['meta']['regularMarketTime'] ?? null;
+        if (!is_numeric($time) || (int) $time <= 0) {
+            return null;
+        }
+
+        $timezoneName = (string) ($chart['meta']['exchangeTimezoneName'] ?? 'Europe/Istanbul');
+        try {
+            $timezone = new \DateTimeZone($timezoneName);
+        } catch (\Throwable) {
+            $timezone = new \DateTimeZone('Europe/Istanbul');
+        }
+
+        return (new \DateTimeImmutable('@' . (int) $time))->setTimezone($timezone)->format('Y-m-d');
+    }
+
+    /**
      * @param array<string, mixed> $chart
      * @return array<int, array{date: string, open: float|null, high: float|null, low: float|null, close: float, volume: int|null}>
      */
@@ -459,6 +481,7 @@ class YahooHistoryService
             'httpStatus' => $httpStatus,
             'isStale' => $isStale,
             'fetchedAt' => is_string($data['fetchedAt'] ?? null) ? $data['fetchedAt'] : null,
+            'lastTradeDate' => is_string($data['lastTradeDate'] ?? null) ? $data['lastTradeDate'] : null,
             'bars' => is_array($data['bars'] ?? null) ? $data['bars'] : [],
         ];
     }
