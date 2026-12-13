@@ -1,0 +1,60 @@
+<section class="mt-4 p-4 rounded-4 border border-secondary" style="background-color: #111827;">
+    {% if kind == 'bist30' %}
+        <h2 class="fs-5 fw-bold text-white mb-3">BIST 30 Hisseleri Hakkında</h2>
+        <p class="lh-lg mb-3" style="color: #e5e7eb; font-size: 0.95rem;">
+            BIST 30, Borsa İstanbul'da işlem gören şirketler arasından piyasa değeri ve işlem hacmi bakımından
+            öne çıkan 30 şirketin hisselerinden oluşan endekstir. Büyük ve likit şirketleri kapsadığı için
+            piyasanın en büyük oyuncularının genel seyrini gösteren bir ölçü olarak izlenir. BIST 30 endeksine
+            dayalı vadeli işlem sözleşmeleri de bulunur.
+        </p>
+        <p class="lh-lg mb-3" style="color: #e5e7eb; font-size: 0.95rem;">
+            Endeks bileşenleri belirli dönemlerde gözden geçirilir; bu yüzden listedeki şirketler zaman içinde
+            değişebilir. Bu sayfadaki liste, dönemsel değişikliklere bağlı olarak resmî listeden farklılaşabilir.
+        </p>
+    {% elseif kind == 'bist50' %}
+        <h2 class="fs-5 fw-bold text-white mb-3">BIST 50 Hisseleri Hakkında</h2>
+        <p class="lh-lg mb-3" style="color: #e5e7eb; font-size: 0.95rem;">
+            BIST 50, piyasa değeri ve işlem hacmi en yüksek 50 şirketin hisselerinden oluşan endekstir. BIST 30'a
+            göre daha geniş bir şirket grubunu kapsar ve orta büyüklükteki likit şirketleri de içine alır.
+            Bu sayfadaki BIST 50 sekmesi, BIST 30 şirketlerini de içerir.
+        </p>
+        <p class="lh-lg mb-3" style="color: #e5e7eb; font-size: 0.95rem;">
+            Endeks bileşenleri düzenli aralıklarla yeniden belirlenir. Güncel resmî bileşenler için Borsa
+            İstanbul'un duyurularına bakmanızı öneririz.
+        </p>
+    {% elseif kind == 'bist100' %}
+        <h2 class="fs-5 fw-bold text-white mb-3">BIST 100 Hisseleri Hakkında</h2>
+        <p class="lh-lg mb-3" style="color: #e5e7eb; font-size: 0.95rem;">
+            BIST 100, Borsa İstanbul'un ana endeksidir ve piyasa değeri ile işlem hacmi en yüksek 100 şirketi
+            kapsar. Türk borsasının genel performansı çoğunlukla bu endeksin seyrine bakılarak yorumlanır.
+            Endeksin sembolü XU100'dür. BIST 30 ve BIST 50 şirketleri BIST 100'ün içinde yer alır.
+        </p>
+        <p class="lh-lg mb-3" style="color: #e5e7eb; font-size: 0.95rem;">
+            Bir hissenin endekste olması, o hissenin yükseleceği anlamına gelmez; endeks yalnızca büyük ve
+            likit şirketlerin toplu hareketini ölçer.
+        </p>
+    {% else %}
+        <h2 class="fs-5 fw-bold text-white mb-3">Borsa İstanbul Hisseleri Hakkında</h2>
+        <p class="lh-lg mb-3" style="color: #e5e7eb; font-size: 0.95rem;">
+            Hisse senedi, bir anonim şirketin sermayesinin belirli bir payını temsil eden kıymetli evraktır.
+            Borsada işlem gören bir hisseyi alan kişi o şirketin küçük bir ortağı olur; şirketin değer
+            kazanmasından ve dağıttığı kâr payından yararlanabilir, değer kaybını da paylaşır.
+        </p>
+        <p class="lh-lg mb-3" style="color: #e5e7eb; font-size: 0.95rem;">
+            Türkiye'de hisse senetleri Borsa İstanbul (BIST) çatısı altında işlem görür. Bu sayfada BIST
+            hisselerinin son fiyatını, günlük değişimini ve güncellenme zamanını görebilirsiniz. Bir hisseye
+            tıkladığınızda fiyat grafiği, teknik göstergeler, finansal oranlar ve KAP haberleri gibi ayrıntılara
+            ulaşırsınız. Arama kutusu ve harf düğmeleriyle listeyi sayfayı yenilemeden daraltabilirsiniz.
+        </p>
+        <p class="lh-lg mb-3" style="color: #e5e7eb; font-size: 0.95rem;">
+            Hisse fiyatlarını tek bir neden belirlemez. Arz ve talep dengesi, şirketin bilanço sonuçları,
+            kârlılığı ve borçluluğu, sektördeki rekabet, faiz ve enflasyon gibi makroekonomik gelişmeler,
+            döviz kurları ve haber akışı fiyatları etkileyen başlıca unsurlardır. Bu yüzden bir hisseye
+            bakarken yalnızca fiyat hareketine değil, şirketin mali durumuna ve KAP açıklamalarına da bakmak gerekir.
+        </p>
+    {% endif %}
+    <p class="mb-0" style="color: #cbd5e1; font-size: 0.8rem;">
+        Bu sayfadaki bilgiler genel bilgilendirme amaçlıdır; yatırım danışmanlığı kapsamında değildir ve
+        alım-satım önerisi içermez. Veriler gecikmeli veya eksik olabilir.
+    </p>
+</section>
