@@ -39,11 +39,12 @@ class SecurityHeadersSubscriber implements EventSubscriberInterface
             "object-src 'none'",
             "frame-ancestors 'none'",
             "form-action 'self'",
-            "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+            "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://s3.tradingview.com https://*.tradingview.com",
+            "frame-src 'self' https://s3.tradingview.com https://*.tradingview.com",
             "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com",
             "font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com",
             "img-src 'self' data:",
-            "connect-src 'self'",
+            "connect-src 'self' https://cdn.jsdelivr.net",
         ]));
 
         if ($this->environment === 'prod' && $request->isSecure()) {

@@ -38,6 +38,12 @@ class TechnicalAnalysisService
         $volumeRatio = $this->volumeRatio($bars, 20);
         $volatility20 = $this->annualizedVolatility($closes, 20);
         $atr14 = $this->atr($bars, 14);
+        $sma10 = $this->sma($closes, 10);
+        $ema20 = $this->lastEma($closes, 20);
+        $ema50 = $this->lastEma($closes, 50);
+        $stochastic5 = $this->stochasticK($bars, 5);
+        $cci14 = $this->cci($bars, 14);
+        $bollinger = $this->bollinger($closes, 20, 2.0);
 
         $bullishSignals = 0;
         $bearishSignals = 0;
@@ -65,7 +71,7 @@ class TechnicalAnalysisService
         // Calculate slopes (difference over the last 3-45 days)
         $rsi14_prev = count($closes) > 17 ? $this->rsi(array_slice($closes, 0, -3), 14) : $rsi14;
         $rsi14_slope = $rsi14 !== null && $rsi14_prev !== null ? $rsi14 - $rsi14_prev : 0;
-        
+
         $sma20_prev = count($closes) > 25 ? $this->sma(array_slice($closes, 0, -5), 20) : $sma20;
         $sma50_prev = count($closes) > 65 ? $this->sma(array_slice($closes, 0, -15), 50) : $sma50;
         $sma200_prev = count($closes) > 245 ? $this->sma(array_slice($closes, 0, -45), 200) : $sma200;
@@ -93,6 +99,17 @@ class TechnicalAnalysisService
                 '50_slope' => $sma50 !== null && $sma50_prev !== null ? $this->round((($sma50 / $sma50_prev) - 1) * 100) : 0,
                 '200_slope' => $sma200 !== null && $sma200_prev !== null ? $this->round((($sma200 / $sma200_prev) - 1) * 100) : 0,
             ],
+            'distances' => [
+                'distanceToSma20' => $sma20 ? $this->round((($lastClose - $sma20) / $sma20) * 100) : null,
+                'distanceToSma50' => $sma50 ? $this->round((($lastClose - $sma50) / $sma50) * 100) : null,
+                'distanceToSma200' => $sma200 ? $this->round((($lastClose - $sma200) / $sma200) * 100) : null,
+                'distanceToSupport20' => $support20 ? $this->round((($lastClose - $support20) / $support20) * 100) : null,
+                'distanceToResistance20' => $resistance20 ? $this->round((($lastClose - $resistance20) / $resistance20) * 100) : null,
+                'distanceToSupport60' => $support60 ? $this->round((($lastClose - $support60) / $support60) * 100) : null,
+                'distanceToResistance60' => $resistance60 ? $this->round((($lastClose - $resistance60) / $resistance60) * 100) : null,
+                'distanceToHigh52' => $high52 ? $this->round((($lastClose - $high52) / $high52) * 100) : null,
+                'distanceToLow52' => $low52 ? $this->round((($lastClose - $low52) / $low52) * 100) : null,
+            ],
             'rsi14' => $this->round($rsi14),
             'rsi14_slope' => $this->round($rsi14_slope),
             'macd' => [
@@ -110,9 +127,13 @@ class TechnicalAnalysisService
                 'resistance60' => $this->round($resistance60),
                 'low52w' => $this->round($low52),
                 'high52w' => $this->round($high52),
-                'distanceToHigh52w' => $high52 && $high52 > 0 ? $this->round((($lastClose / $high52) - 1) * 100) : null,
-                'distanceToLow52w' => $low52 && $low52 > 0 ? $this->round((($lastClose / $low52) - 1) * 100) : null,
             ],
+            'sma10' => $this->round($sma10),
+            'ema20' => $this->round($ema20),
+            'ema50' => $this->round($ema50),
+            'stochastic5' => $this->round($stochastic5),
+            'cci14' => $this->round($cci14),
+            'bollinger' => $bollinger,
         ];
     }
 
@@ -147,6 +168,18 @@ class TechnicalAnalysisService
     }
 
     /** @param float[] $values */
+    private function lastEma(array $values, int $period): ?float
+    {
+        $series = $this->emaSeries($values, $period);
+        if ($series === []) {
+            return null;
+        }
+
+        $last = $series[array_key_last($series)];
+        return is_numeric($last) ? (float) $last : null;
+    }
+
+    /** @param float[] $values */
     private function macd(array $values): array
     {
         $ema12 = $this->emaSeries($values, 12);
@@ -173,26 +206,37 @@ class TechnicalAnalysisService
         ];
     }
 
-    /** @param float[] $values */
+    /**
+     * Wilder RSI (TradingView ile aynı yöntem).
+     * @param float[] $values
+     */
     private function rsi(array $values, int $period): ?float
     {
-        if (count($values) <= $period) {
+        $n = count($values);
+        if ($n <= $period) {
             return null;
         }
 
-        $gains = 0.0;
-        $losses = 0.0;
-        for ($i = count($values) - $period; $i < count($values); $i++) {
+        $gain = 0.0;
+        $loss = 0.0;
+        for ($i = 1; $i <= $period; $i++) {
             $change = $values[$i] - $values[$i - 1];
-            $change >= 0 ? $gains += $change : $losses += abs($change);
+            $change >= 0 ? $gain += $change : $loss -= $change;
+        }
+        $avgGain = $gain / $period;
+        $avgLoss = $loss / $period;
+
+        for ($i = $period + 1; $i < $n; $i++) {
+            $change = $values[$i] - $values[$i - 1];
+            $avgGain = (($avgGain * ($period - 1)) + max($change, 0.0)) / $period;
+            $avgLoss = (($avgLoss * ($period - 1)) + max(-$change, 0.0)) / $period;
         }
 
-        if ($losses === 0.0) {
+        if ($avgLoss <= 0.0) {
             return 100.0;
         }
 
-        $rs = ($gains / $period) / ($losses / $period);
-        return 100 - (100 / (1 + $rs));
+        return 100 - (100 / (1 + ($avgGain / $avgLoss)));
     }
 
     /** @param float[] $values */
@@ -294,6 +338,95 @@ class TechnicalAnalysisService
         ), static fn(?float $value): bool => $value !== null));
 
         return empty($values) ? null : min($values);
+    }
+
+    /**
+     * Stochastic %K: (kapanış - dönemin en düşüğü) / (en yüksek - en düşük) * 100.
+     * high/low eksikse null.
+     *
+     * @param array<int, array<string, mixed>> $bars
+     */
+    private function stochasticK(array $bars, int $period): ?float
+    {
+        if (count($bars) < $period) {
+            return null;
+        }
+
+        $slice = array_slice($bars, -$period);
+        $highs = [];
+        $lows = [];
+        foreach ($slice as $bar) {
+            if (!is_numeric($bar['high'] ?? null) || !is_numeric($bar['low'] ?? null)) {
+                return null;
+            }
+            $highs[] = (float) $bar['high'];
+            $lows[] = (float) $bar['low'];
+        }
+
+        $range = max($highs) - min($lows);
+        if ($range <= 0) {
+            return null;
+        }
+
+        return (((float) $slice[$period - 1]['close'] - min($lows)) / $range) * 100;
+    }
+
+    /**
+     * CCI: (TP - SMA(TP)) / (0.015 * ortalama mutlak sapma), TP = (H+L+C)/3.
+     * high/low eksikse null.
+     *
+     * @param array<int, array<string, mixed>> $bars
+     */
+    private function cci(array $bars, int $period): ?float
+    {
+        if (count($bars) < $period) {
+            return null;
+        }
+
+        $typical = [];
+        foreach (array_slice($bars, -$period) as $bar) {
+            if (!is_numeric($bar['high'] ?? null) || !is_numeric($bar['low'] ?? null)) {
+                return null;
+            }
+            $typical[] = ((float) $bar['high'] + (float) $bar['low'] + (float) $bar['close']) / 3;
+        }
+
+        $mean = array_sum($typical) / $period;
+        $deviation = array_sum(array_map(static fn(float $v): float => abs($v - $mean), $typical)) / $period;
+        if ($deviation <= 0.0) {
+            return null;
+        }
+
+        return ($typical[$period - 1] - $mean) / (0.015 * $deviation);
+    }
+
+    /**
+     * Bollinger Bantları (popülasyon std sapması, standart yöntem).
+     *
+     * @param float[] $values
+     * @return array{upper: ?float, middle: ?float, lower: ?float, percentB: ?float}
+     */
+    private function bollinger(array $values, int $period, float $multiplier): array
+    {
+        $empty = ['upper' => null, 'middle' => null, 'lower' => null, 'percentB' => null];
+        if (count($values) < $period) {
+            return $empty;
+        }
+
+        $slice = array_slice($values, -$period);
+        $mean = array_sum($slice) / $period;
+        $variance = array_sum(array_map(static fn(float $v): float => ($v - $mean) ** 2, $slice)) / $period;
+        $sd = sqrt($variance);
+        $upper = $mean + $multiplier * $sd;
+        $lower = $mean - $multiplier * $sd;
+        $last = $values[count($values) - 1];
+
+        return [
+            'upper' => $this->round($upper),
+            'middle' => $this->round($mean),
+            'lower' => $this->round($lower),
+            'percentB' => $upper > $lower ? $this->round(($last - $lower) / ($upper - $lower)) : null,
+        ];
     }
 
     private function round(?float $value): ?float

@@ -1,0 +1,132 @@
+<div class="mb-3">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <input type="search" id="stockFilter" class="form-control bg-dark text-light border-secondary"
+               placeholder="Sembol ara " maxlength="20" autocomplete="off" style="max-width: 280px;">
+        <span id="stockFilterCount" class="small" style="color: #e5e7eb;"></span>
+    </div>
+    <div id="letterBar" class="d-flex flex-wrap gap-1" role="group" aria-label="Harfe göre filtrele"></div>
+</div>
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        var input = document.getElementById('stockFilter');
+        var letterBar = document.getElementById('letterBar');
+        var counter = document.getElementById('stockFilterCount');
+        var content = document.getElementById('pills-tabContent');
+        if (!input || !letterBar || !content) { return; }
+
+        var activeLetter = '';
+        var panes = [];
+
+        // Her sekmenin satirlarini ve sutunlarini bir kez topla.
+        var paneEls = content.querySelectorAll('.tab-pane');
+        for (var p = 0; p < paneEls.length; p++) {
+            var rows = Array.prototype.slice.call(paneEls[p].querySelectorAll('tr[data-symbol]'));
+            var bodies = Array.prototype.slice.call(paneEls[p].querySelectorAll('.row > .col tbody'));
+            if (rows.length === 0 || bodies.length === 0) { continue; }
+
+            var rowEl = bodies[0].closest('.row');
+            var empty = document.createElement('div');
+            empty.className = 'text-center p-4 d-none';
+            empty.style.color = '#e5e7eb';
+            empty.textContent = 'Eşleşen hisse bulunamadı.';
+            rowEl.parentNode.insertBefore(empty, rowEl.nextSibling);
+
+            panes.push({ el: paneEls[p], rows: rows, bodies: bodies, empty: empty, count: rows.length });
+        }
+        if (panes.length === 0) { return; }
+
+        // Harf cubugu "Tum Hisseler" sekmesindeki sembollerden uretilir.
+        var allPane = panes[0];
+        for (var i = 0; i < panes.length; i++) {
+            if (panes[i].el.id === 'pills-all') { allPane = panes[i]; }
+        }
+        var letterCounts = {};
+        allPane.rows.forEach(function (row) {
+            var first = row.getAttribute('data-symbol').charAt(0);
+            letterCounts[first] = (letterCounts[first] || 0) + 1;
+        });
+
+        function makeButton(label, letter, title) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'btn btn-sm btn-outline-light px-2';
+            b.textContent = label;
+            b.setAttribute('data-letter', letter);
+            if (title) { b.title = title; }
+            b.addEventListener('click', function () {
+                activeLetter = (letter !== '' && activeLetter === letter) ? '' : letter;
+                input.value = '';
+                apply();
+            });
+            return b;
+        }
+
+        letterBar.appendChild(makeButton('Tümü', '', 'Tüm hisseler'));
+        Object.keys(letterCounts).sort().forEach(function (letter) {
+            letterBar.appendChild(makeButton(letter, letter, letter + ' ile başlayan ' + letterCounts[letter] + ' hisse'));
+        });
+
+        function refreshButtons(noFilter) {
+            var buttons = letterBar.querySelectorAll('button');
+            for (var k = 0; k < buttons.length; k++) {
+                var letter = buttons[k].getAttribute('data-letter');
+                var on = letter === '' ? noFilter : (letter === activeLetter);
+                buttons[k].classList.toggle('btn-warning', on);
+                buttons[k].classList.toggle('btn-outline-light', !on);
+            }
+        }
+
+        function updateCount() {
+            var filtered = activeLetter !== '' || input.value.trim() !== '';
+            if (!filtered) { counter.textContent = ''; return; }
+            var activePane = null;
+            panes.forEach(function (pane) {
+                if (pane.el.classList.contains('active')) { activePane = pane; }
+            });
+            counter.textContent = (activePane || allPane).count + ' hisse';
+        }
+
+        function apply() {
+            var term = input.value.trim().toUpperCase();
+            var filtered = activeLetter !== '' || term !== '';
+
+            panes.forEach(function (pane) {
+                var matches = pane.rows.filter(function (row) {
+                    var sym = row.getAttribute('data-symbol');
+                    if (activeLetter !== '') { return sym.charAt(0) === activeLetter; }
+                    return term === '' || sym.indexOf(term) !== -1;
+                });
+                pane.count = matches.length;
+
+                // Eslesen satirlari sutunlara esit paylastir (or. 300 sonuc -> 100 + 100 + 100).
+                var size = Math.max(1, Math.ceil(matches.length / pane.bodies.length));
+                pane.rows.forEach(function (row) {
+                    if (row.parentNode) { row.parentNode.removeChild(row); }
+                });
+                pane.bodies.forEach(function (body, idx) {
+                    var part = matches.slice(idx * size, (idx + 1) * size);
+                    part.forEach(function (row) { body.appendChild(row); });
+                    body.closest('.col').style.display = part.length ? '' : 'none';
+                });
+                pane.empty.classList.toggle('d-none', matches.length !== 0);
+            });
+
+            refreshButtons(!filtered);
+            updateCount();
+
+            if (filtered && window.bootstrap) {
+                var tab = document.getElementById('pills-all-tab');
+                if (tab && !tab.classList.contains('active')) {
+                    bootstrap.Tab.getOrCreateInstance(tab).show();
+                }
+            }
+        }
+
+        input.addEventListener('input', function () {
+            activeLetter = '';
+            apply();
+        });
+        document.addEventListener('shown.bs.tab', updateCount);
+        refreshButtons(true);
+    });
+</script>

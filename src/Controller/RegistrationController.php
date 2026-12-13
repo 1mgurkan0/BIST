@@ -32,7 +32,7 @@ class RegistrationController extends AbstractController
         RateLimiterFactoryInterface $registrationLimiter,
     ): Response {
         if ($this->getUser()) {
-            return $this->redirectToRoute('market');
+            return $this->redirectToRoute('app-home');
         }
 
         $limiter = $registrationLimiter->create($request->getClientIp());

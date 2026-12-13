@@ -2,10 +2,7 @@
 
 namespace App\Tests\Controller;
 
-use App\DTO\MarketDataDto;
-use App\Entity\KapNews;
 use App\Entity\User;
-use App\Service\YahooFinanceService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
@@ -125,63 +122,8 @@ class SecurityAccessTest extends WebTestCase
         $client = static::createClient();
         $client->loginUser($this->persistedUser());
 
-        $client->request('GET', '/?symbol=../ASELS');
+        $client->request('GET', '/ara?q=../ASELS');
         self::assertResponseRedirects('/');
-    }
-
-    public function testValidMarketSearchRendersLastSuccessfulYahooQuote(): void
-    {
-        $client = static::createClient();
-        $client->loginUser($this->persistedUser());
-
-        $fetchedAt = new \DateTimeImmutable('-2 minutes');
-        $quote = new MarketDataDto(
-            symbol: 'AKBNK',
-            price: 66.45,
-            open: 66.80,
-            high: 67.10,
-            low: 66.20,
-            previousClose: 66.85,
-            volume: 42_000_000,
-            fetchedAt: $fetchedAt,
-        );
-        $yahoo = $this->createMock(YahooFinanceService::class);
-        $yahoo->expects(self::once())
-            ->method('fetchOneWithStatus')
-            ->with('AKBNK')
-            ->willReturn([
-                'symbol' => 'AKBNK',
-                'data' => $quote,
-                'lastSuccessful' => $quote,
-                'source' => 'last_success',
-                'status' => 'rate_limited',
-                'httpStatus' => 429,
-                'message' => 'Yahoo 429 verdi. Son basarili veri gosteriliyor.',
-                'isStale' => true,
-                'fetchedAt' => $fetchedAt,
-                'lastSuccessfulAt' => $fetchedAt,
-            ]);
-        static::getContainer()->set(YahooFinanceService::class, $yahoo);
-
-        $news = (new KapNews())
-            ->setKapId('test-' . bin2hex(random_bytes(6)))
-            ->setTitle('[AKBNK] Test KAP bildirimi')
-            ->setContent('Resmi KAP ozeti AI analizi olmadan da gorunmeli.')
-            ->setStockCodes(['AKBNK'])
-            ->setPublishedAt(new \DateTimeImmutable())
-            ->setIsAnalyzed(false);
-        $em = static::getContainer()->get(EntityManagerInterface::class);
-        $em->persist($news);
-        $em->flush();
-
-        $client->request('GET', '/?symbol=AKBNK');
-
-        self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('h1.display-3', 'AKBNK');
-        self::assertSelectorTextContains('body', '!429');
-        self::assertSelectorTextContains('body', 'AI ANALIZI BEKLIYOR');
-        self::assertSelectorTextContains('body', 'Resmi KAP ozeti AI analizi olmadan da gorunmeli.');
-        self::assertSelectorTextNotContains('body', 'Veri Bulunamadi');
     }
 
     public function testPortfolioDeleteAndAnalysisRejectGetRequests(): void

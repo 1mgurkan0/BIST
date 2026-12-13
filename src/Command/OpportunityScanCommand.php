@@ -8,6 +8,7 @@ use App\Service\OpportunityScoringService;
 use App\Service\TechnicalAnalysisService;
 use App\Service\YahooHistoryService;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -22,6 +23,9 @@ use Symfony\Component\Lock\LockFactory;
 )]
 class OpportunityScanCommand extends Command
 {
+    /** Taramanin kaydedilmesi icin gecmis verisi taze olan sembollerin minimum orani. */
+    private const MIN_FRESH_RATIO = 0.5;
+
     public function __construct(
         private readonly BistUniverseService $universe,
         private readonly YahooHistoryService $historyService,
@@ -29,6 +33,7 @@ class OpportunityScanCommand extends Command
         private readonly OpportunityScoringService $scoring,
         private readonly EntityManagerInterface $em,
         private readonly LockFactory $lockFactory,
+        private readonly LoggerInterface $logger,
     ) {
         parent::__construct();
     }
@@ -76,39 +81,47 @@ class OpportunityScanCommand extends Command
         // Fetch XU100 for index trend filter
         $fetchSymbols = array_unique(array_merge($symbols, ['XU100']));
         $historyMap = $this->historyService->fetchBatch($fetchSymbols);
-        
+
         $xu100History = $historyMap['XU100'] ?? [];
         $xu100Technical = $this->technicalAnalysis->analyze(is_array($xu100History['bars'] ?? null) ? $xu100History['bars'] : []);
 
         $candidates = [];
+        $fresh = 0;
         foreach ($symbols as $symbol) {
-            $history = $historyMap[$symbol] ?? [
-                'status' => 'missing_history',
-                'source' => 'none',
-                'isStale' => true,
-                'bars' => [],
-            ];
-            $technical = $this->technicalAnalysis->analyze(is_array($history['bars'] ?? null) ? $history['bars'] : []);
-            $technical['xu100'] = $xu100Technical; // Inject XU100 data
+            try {
+                $history = $historyMap[$symbol] ?? [
+                    'status' => 'missing_history',
+                    'source' => 'none',
+                    'isStale' => true,
+                    'bars' => [],
+                ];
+                if (!(bool) ($history['isStale'] ?? true)) {
+                    $fresh++;
+                }
+                $technical = $this->technicalAnalysis->analyze(is_array($history['bars'] ?? null) ? $history['bars'] : []);
+                $technical['xu100'] = $xu100Technical; // Inject XU100 data
 
-            $result = $this->scoring->score($technical, $history);
+                $result = $this->scoring->score($technical, $history);
 
-            $candidate = (new OpportunityCandidate())
-                ->setBatchId($batchId)
-                ->setSymbol($symbol)
-                ->setScore($result['score'])
-                ->setStatus($result['status'])
-                ->setHistoryStatus((string) ($history['status'] ?? 'missing_history'))
-                ->setIsHistoryStale((bool) ($history['isStale'] ?? true))
-                ->setTechnicalSnapshot($technical)
-                ->setReasons($result['reasons']);
-            $candidates[] = $candidate;
-
+                $candidate = (new OpportunityCandidate())
+                    ->setBatchId($batchId)
+                    ->setSymbol($symbol)
+                    ->setScore($result['score'])
+                    ->setStatus($result['status'])
+                    ->setHistoryStatus((string) ($history['status'] ?? 'missing_history'))
+                    ->setIsHistoryStale((bool) ($history['isStale'] ?? true))
+                    ->setTechnicalSnapshot($technical)
+                    ->setReasons($result['reasons']);
+                $candidates[] = $candidate;
+            } catch (\Throwable $e) {
+                $this->logger->error(sprintf('Sembol tarama hatasi: %s - %s', $symbol, $e->getMessage()), ['exception' => $e]);
+                continue;
+            }
         }
 
         usort($candidates, fn(OpportunityCandidate $a, OpportunityCandidate $b): int =>
-            ($a->getStatus() === OpportunityCandidate::STATUS_ELIGIBLE ? 0 : 1)
-            <=> ($b->getStatus() === OpportunityCandidate::STATUS_ELIGIBLE ? 0 : 1)
+        ($a->getStatus() === OpportunityCandidate::STATUS_ELIGIBLE ? 0 : 1)
+        <=> ($b->getStatus() === OpportunityCandidate::STATUS_ELIGIBLE ? 0 : 1)
             ?: $b->getScore() <=> $a->getScore()
             ?: $a->getSymbol() <=> $b->getSymbol()
         );
@@ -120,13 +133,15 @@ class OpportunityScanCommand extends Command
             }
         }
 
-        $minimumEligible = min(count($symbols), max(1, (int) ceil(count($symbols) * 0.05)));
-        if ($rank < $minimumEligible) {
+        // Kalite esigi VERI tazeligine bakar, aday sayisina degil: Yahoo kesintisinde tarama
+        // kaydedilmez (son basarili tarama korunur), ama uygun aday olmayan bir gun gecerli bir sonuctur.
+        $minimumFresh = max(1, (int) ceil(count($symbols) * self::MIN_FRESH_RATIO));
+        if ($fresh < $minimumFresh) {
             $io->error(sprintf(
-                'Tarama kalite esigini gecemedi: %d/%d taze sembol (minimum %d). Son basarili tarama korunuyor.',
-                $rank,
+                'Tarama kalite esigini gecemedi: %d/%d sembolun gecmisi taze (minimum %d). Son basarili tarama korunuyor.',
+                $fresh,
                 count($symbols),
-                $minimumEligible
+                $minimumFresh
             ));
             return Command::FAILURE;
         }
@@ -150,13 +165,18 @@ class OpportunityScanCommand extends Command
         );
 
         $io->success(sprintf(
-            '%d sembol tarandi, %d taze aday siralandi.%s',
+            '%d sembol tarandi (%d taze), %d uygun aday siralandi.%s',
             count($candidates),
+            $fresh,
             $rank,
             $dryRun ? ' Dry-run: sonuc kaydedilmedi.' : ''
         ));
 
-        return $rank > 0 ? Command::SUCCESS : Command::FAILURE;
+        if ($rank === 0) {
+            $io->note('Bu taramada uygun aday yok. Sonuc yine de kaydedildi; AI raporu bu turda aday bulamayacak.');
+        }
+
+        return Command::SUCCESS;
     }
 
     /** @return string[] */
