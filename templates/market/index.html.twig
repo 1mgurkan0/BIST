@@ -69,7 +69,27 @@
                 </button>
             </li>
         </ul>
-
+        
+        <div class="mb-3">
+            <input type="search" id="stockFilter" class="form-control bg-dark text-light border-secondary"
+                   placeholder="Sembol ara (örn. THYAO)" maxlength="20" autocomplete="off" style="max-width: 280px;">
+        </div>
+        <script>
+            (function () {
+                var input = document.getElementById('stockFilter');
+                if (!input) { return; }
+                input.addEventListener('input', function () {
+                    var term = input.value.trim().toUpperCase();
+                    var rows = document.querySelectorAll('#pills-tabContent tr[data-symbol]');
+                    for (var i = 0; i < rows.length; i++) {
+                        rows[i].style.display = (term === '' || rows[i].getAttribute('data-symbol').indexOf(term) !== -1) ? '' : 'none';
+                    }
+                    if (term !== '' && window.bootstrap) {
+                        bootstrap.Tab.getOrCreateInstance(document.getElementById('pills-all-tab')).show();
+                    }
+                });
+            })();
+        </script>
         <!-- TAB İÇERİKLERİ -->
         <div class="tab-content" id="pills-tabContent">
             
@@ -98,7 +118,7 @@
                                                 {% set text_renk = degisim > 0 ? 'text-success' : (degisim < 0 ? 'text-danger' : 'text-secondary') %}
                                                 {% set ikon = degisim > 0 ? '▲' : (degisim < 0 ? '▼' : '▬') %}
 
-                                                <tr class="border-bottom border-secondary border-opacity-25" style="cursor: pointer;" onclick="window.open('{{ path('app_stock_detail', {'symbol': st.symbol}) }}', '_blank', 'noopener,noreferrer')">
+                                                <tr class="border-bottom border-secondary border-opacity-25" data-symbol="{{ st.symbol }}" style="cursor: pointer;" onclick="window.open('{{ path('app_stock_detail', {'symbol': st.symbol}) }}', '_blank', 'noopener,noreferrer')">
                                                     <td class="py-1 px-2 fs-7 fw-bold text-light">
                                                         {{ st.symbol }}
                                                     </td>

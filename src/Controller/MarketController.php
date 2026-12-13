@@ -86,8 +86,14 @@ class MarketController extends AbstractController
     }
 
     #[Route('/hisse/{symbol}', name: 'app_stock_detail', requirements: ['symbol' => '[A-Za-z0-9]{2,20}'], methods: ['GET'])]
-    public function detail(string $symbol, MarketCacheService $cacheService, KapNewsRepository $kapNewsRepository, \App\Service\YahooHistoryService $yahoo): Response
-    {
+    public function detail(
+        string $symbol,
+        MarketCacheService $cacheService,
+        KapNewsRepository $kapNewsRepository,
+        \App\Service\YahooHistoryService $yahoo,
+        \App\Service\TechnicalAnalysisService $technicalAnalysis,
+        \App\Service\TechnicalExtrasService $technicalExtras,
+    ): Response {
         $symbol = strtoupper(trim($symbol));
         $cache = $cacheService->read();
         $marketStocks = $cache['data'] ?? [];
@@ -97,17 +103,17 @@ class MarketController extends AbstractController
             $this->addFlash('error', 'Sembol cache\'de bulunamadi. Lutfen tarama listesini kontrol edin.');
             return $this->redirectToRoute('app-home');
         }
-        
+
         $stockData = $marketStocks[$symbol];
         $newsList = $kapNewsRepository->findRecentForSymbol($symbol, new \DateTimeImmutable('-7 days'), 10);
         $symbolUpdatedAt = $stockData['updated_at'] ?? $lastUpdate;
-                $allFundamentals = $cacheService->readFrom('fundamentals_cache.json')['data'] ?? [];
+        $allFundamentals = $cacheService->readFrom('fundamentals_cache.json')['data'] ?? [];
         $fundamentals = $allFundamentals[$symbol] ?? [];
-        
+
         $totalMarketCap = 0;
         foreach ($allFundamentals as $f) {
             if (isset($f['market_cap'])) {
-                $totalMarketCap += (float)$f['market_cap'];
+                $totalMarketCap += (float) $f['market_cap'];
             }
         }
         $bist100_weight = null;
@@ -147,6 +153,37 @@ class MarketController extends AbstractController
         ksort($candlesByDate);
         $chartCandles = array_values($candlesByDate);
 
+        // Cekirdek disi hisse: teknik gostergeler toplu cekimde hesaplanmaz, sayfa acilirken ayni barlardan uretilir.
+        if (($stockData['technical']['status'] ?? null) === 'not_loaded' && count($chartCandles) >= 30) {
+            try {
+                $bars = array_map(static fn (array $c): array => [
+                    'date' => $c['time'],
+                    'open' => $c['open'],
+                    'high' => $c['high'],
+                    'low' => $c['low'],
+                    'close' => $c['close'],
+                    'volume' => $c['volume'],
+                ], $chartCandles);
+
+                $technical = $technicalAnalysis->analyze($bars);
+                if (($technical['status'] ?? null) === 'ok') {
+                    $technical = array_merge($technical, $technicalExtras->compute($bars, $technical));
+                    if (isset($stockData['volume_ratio'])) {
+                        $technical['volumeRatio20'] = $stockData['volume_ratio'];
+                    }
+
+                    $stockData['technical'] = $technical;
+                    $stockData['rsi'] = $technical['rsi14_wilder'] ?? ($technical['rsi14'] ?? null);
+                    $stockData['macd_signal'] = $technical['macd']['signal'] ?? null;
+                    $stockData['macd_hist'] = $technical['macd']['histogram'] ?? null;
+                    $stockData['sma50'] = $technical['sma50'] ?? null;
+                    $stockData['sma200'] = $technical['sma200'] ?? null;
+                }
+            } catch (\Throwable) {
+                // Hesaplama basarisiz olursa sayfa gostergesiz acilir.
+            }
+        }
+
         return $this->render('market/hisse_detay.html.twig', [
             'stock' => $stockData,
             'symbol' => $symbol,
@@ -156,7 +193,6 @@ class MarketController extends AbstractController
             'chartCandles' => $chartCandles,
         ]);
     }
-
     #[Route('/api/market/intraday', name: 'api_market_intraday', methods: ['GET'])]
     public function intraday(Request $request, \App\Service\YahooHistoryService $yahoo, MarketCacheService $cacheService): JsonResponse
     {
